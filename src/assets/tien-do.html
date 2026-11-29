@@ -401,16 +401,16 @@ function boqCalc(c){const B=S.boq,rd=S.info.status,ms=monthStart(rd),rdI=DI(rd)+
  const fr=r=>{const b=BL(r);if(!b)return null;const a=DI(b.s),f=DI(b.f)+1;return f>a?Math.min(1,Math.max(0,(rdI-a)/(f-a))):(rdI>=f?1:0)};
  const PF={},PP={};S.R.forEach(r=>{if(r.sum||r.mile)return;const x=fr(r);if(x==null)return;
   if(r.wt!=null)us.forEach(u=>{if((!r.zn||u.z==r.zn)&&lotF(r)(u)){const k=r.wt+'|'+u.id;PF[k]=Math.max(PF[k]||0,x)}});
-  else if(r.link&&r.link[0]=='L'){const nm=r.link[1];[].concat(nm==null?LOTS():nm).forEach(l=>PP[l]=Math.max(PP[l]||0,x))}});
+  else if(r.link&&r.link[0]=='L'){const nm=r.link[1];[].concat(nm==null?'*':nm).forEach(l=>PP[l]=Math.max(PP[l]||0,x))}});
  const DN={};const dn=(wt,id)=>{const k='w'+wt;if(!DN[k])DN[k]=new Set(S.done[k]||[]);if(!DN[k].has(id))return 0;const d=ddOf(k,id);return d==null||d<ms?1:d<=rd?2:0};
  const miss=new Set(),res={bills:[],other:[],W:{},G:{},tot:{v:0,e:0,e0:0,pv:0,lk:0}};
  const add=(o,v,e,e0,pv)=>{o.v+=v;if(e!=null){o.e+=e;o.e0+=e0;o.pv+=pv;o.lk=(o.lk||0)+v}};
-  B.bills.forEach(b=>{const n=b.units.length,bo={c:b.c,n:b.n,v:0,e:0,e0:0,pv:0,lk:0,L:[]};b.units.forEach(u=>{if(!have.has(u))miss.add(u)});
-  b.L.forEach(l=>{let sh=b.units.map(()=>1/n);if(l.t){const raw=b.units.map(u=>{const i=b.ty.indexOf((B.ut||{})[u]);return i>=0?(l.t[i]||0):0}),s=raw.reduce((a,x)=>a+x,0);if(s>0)sh=raw.map(x=>x/s)}
+  B.bills.forEach(b=>{const units=b.units||us.filter(u=>[].concat(b.lots||b.lot).includes(u.b)).map(u=>u.id),n=units.length||1,bo={c:b.c,n:b.n,v:0,e:0,e0:0,pv:0,lk:0,L:[]};units.forEach(u=>{if(!have.has(u))miss.add(u)});if(!units.length)miss.add(String(b.lots||b.lot));
+  b.L.forEach(l=>{let sh=units.map(()=>1/n);if(l.t){const raw=units.map(u=>{const i=b.ty.indexOf((B.ut||{})[u]);return i>=0?(l.t[i]||0):0}),s=raw.reduce((a,x)=>a+x,0);if(s>0)sh=raw.map(x=>x/s)}
    const v=(+l.q||0)*(+l.p||0);let e=null,e0=null,pv=null;
-   if(l.w==='P'){const q=plSum(b.lot),f=q[1]?q[0]/q[1]:0;e=v*f;e0=v*f;pv=v*(PP[b.lot]||0)}
-   else if(Array.isArray(l.w)){let a=0,a0=0,p=0;b.units.forEach((u,i)=>{l.w.forEach(([wt,f])=>{const s=dn(wt,u);if(s)a+=sh[i]*f;if(s==1)a0+=sh[i]*f;p+=sh[i]*f*(PF[wt+'|'+u]||0)})});e=v*a;e0=v*a0;pv=v*p;
-    l.w.forEach(([wt,f])=>{const W=res.W[wt]=res.W[wt]||{v:0,e:0,e0:0,pv:0,lk:0};W.lk+=v*f;let a1=0,a2=0,p1=0;b.units.forEach((u,i)=>{const s=dn(wt,u);if(s)a1+=sh[i];if(s==1)a2+=sh[i];p1+=sh[i]*(PF[wt+'|'+u]||0)});W.v+=v*f;W.e+=v*f*a1;W.e0+=v*f*a2;W.pv+=v*f*p1})}
+   if(l.w==='P'){const pls=[].concat(b.pl||b.lot),q=plSum(pls),f=q[1]?q[0]/q[1]:0;let pt=0,pw=0;(S.pl||[]).forEach(x=>{if(pls.includes(x.n)){const t=+x.t||0;pt+=t;pw+=t*(PP[x.n]??PP['*']??0)}});e=v*f;e0=v*f;pv=v*(pt?pw/pt:(PP[pls[0]]??PP['*']??0))}
+   else if(Array.isArray(l.w)){let a=0,a0=0,p=0;units.forEach((u,i)=>{l.w.forEach(([wt,f])=>{const s=dn(wt,u);if(s)a+=sh[i]*f;if(s==1)a0+=sh[i]*f;p+=sh[i]*f*(PF[wt+'|'+u]||0)})});e=v*a;e0=v*a0;pv=v*p;
+    l.w.forEach(([wt,f])=>{const W=res.W[wt]=res.W[wt]||{v:0,e:0,e0:0,pv:0,lk:0};W.lk+=v*f;let a1=0,a2=0,p1=0;units.forEach((u,i)=>{const s=dn(wt,u);if(s)a1+=sh[i];if(s==1)a2+=sh[i];p1+=sh[i]*(PF[wt+'|'+u]||0)});W.v+=v*f;W.e+=v*f*a1;W.e0+=v*f*a2;W.pv+=v*f*p1})}
    bo.L.push({l,v,e,e0,pv});add(bo,v,e,e0,pv);const G=res.G[l.g]=res.G[l.g]||{v:0,e:0,e0:0,pv:0,lk:0};add(G,v,e,e0,pv)});
   res.bills.push(bo);add(res.tot,bo.v,bo.e,bo.e0,bo.pv)});
  const pS=c&&c.pS!=null?c.pS:null,pF=c&&c.pFin!=null?DI(c.pFin)+1:null,tf=pS!=null&&pF>pS?Math.min(1,Math.max(0,(rdI-pS)/(pF-pS))):null,tf0=pS!=null&&pF>pS?Math.min(1,Math.max(0,(DI(ms)-pS)/(pF-pS))):null;
@@ -423,7 +423,7 @@ let BQPDF=null;
 const bqHd=()=>{const rd=S.info.status,mm=new Date(rd*864e5).getUTCMonth()+1,pm=(mm+10)%12+1;return`<tr><th>Item</th><th>Contract value</th><th>Planned to date</th><th>Done to end M${pm}</th><th>This month M${mm}</th><th>Done to date</th><th>% done</th><th>Done − planned</th></tr>`};
 function bqSum(T){return`<div class="bqs"><span>Done to date <b>${bM(T.e)}</b> / ${bM(T.v)} (${bP(T.v?T.e/T.v:0)} of contract)</span><span>Planned to date <b>${bM(T.pv)}</b> (${bP(T.v?T.pv/T.v:0)})</span><span>This month <b>${bM(T.e-T.e0)}</b></span><span>Done − planned <b class="${T.e-T.pv<0?'neg':''}">${bM(T.e-T.pv)}</b></span></div>`}
 function bqGroups(R){return Object.entries(S.boq.G||{}).filter(([k])=>R.G[k]).map(([k,lab])=>boqRow(esc(lab)+(k=='MEP'?' <span class="bqn">not linked to schedule</span>':''),R.G[k])).join('')+R.other.map(o=>boqRow(esc(o.c+' – '+o.n)+(o.m=='time'?' <span class="bqn">by elapsed time</span>':' <span class="bqn">not linked to schedule</span>'),R.G['_'+o.c])).join('')}
-function bqNote(R){const wm=(S.boq.W||[]).length&&JSON.stringify(S.boq.W)!==JSON.stringify(S.W||[]);return`<p class="bqn">VND million, excl. VAT. Source: ${esc(S.boq.name||'BOQ')}. Earned from ticked units × BOQ quantity of that unit type × unit price; storeys split by floor share; piling by the lot pile table (counted in previous months); planned = baseline dates.${R.miss.length?` <b style="color:#dc2626">${R.miss.length} BOQ units not on the layout (${esc(R.miss.slice(0,5).join(', '))}…)</b>`:''}${wm?' <b style="color:#dc2626">Work items changed since the BOQ was mapped – re-import the BOQ.</b>':''}</p>`}
+function bqNote(R){const wm=(S.boq.W||[]).length&&JSON.stringify(S.boq.W)!==JSON.stringify(S.W||[]);return`<p class="bqn">VND million, excl. VAT. Source: ${esc(S.boq.name||'BOQ')}. Earned from ticked units × ${S.boq.bills.some(b=>b.L.some(l=>l.t))?'BOQ quantity of that unit type':'equal share of the bill quantity per unit'} × unit price; storeys split by floor share; piling by the lot pile table (counted in previous months); planned = baseline dates.${R.miss.length?` <b style="color:#dc2626">${R.miss.length} BOQ units not on the layout (${esc(R.miss.slice(0,5).join(', '))}…)</b>`:''}${wm?' <b style="color:#dc2626">Work items changed since the BOQ was mapped – re-import the BOQ.</b>':''}</p>`}
 /* Report tab: summary + work groups; can be hidden (per browser) and left out of the PDF */
 function boqSection(c,live){if(!hasBoq()||!boqMoney())return'';const on=live?bqRepOn():(BQPDF!=null?BQPDF:bqRepOn());
  if(!on)return live?`<h3>VALUE BY BOQ <button class="bqx" data-boqt="1">Show</button></h3>`:'';
@@ -458,7 +458,7 @@ async function boqXlsx(){if(!hasBoq()||!boqMoney())return;if(typeof XLSX=='undef
   XLSX.utils.book_append_sheet(wb,ws,(b.c+' '+b.n).replace(/[\\\/\?\*\[\]:]/g,'_').slice(0,31))});
  XLSX.writeFile(wb,'BOQ_progress_'+slug(S.info.name)+'_'+ymd(rd)+'.xlsx');stat('BOQ progress exported')}
 function boqImport(){if(!canWriteFull()){stat('View only');return}const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{const d=JSON.parse(await f.files[0].text()),b=d&&(d.boq||d);if(!b||!Array.isArray(b.bills))throw new Error('File is not a BOQ file');
-  const ids=new Set(gU().map(u=>u.id)),miss=[];b.bills.forEach(x=>x.units.forEach(u=>{if(!ids.has(u))miss.push(u)}));const wm=(b.W||[]).length&&JSON.stringify(b.W)!==JSON.stringify(S.W||[]);
+  const ids=new Set(gU().map(u=>u.id)),lots=new Set(gU().map(u=>u.b)),miss=[];b.bills.forEach(x=>{if(x.units)x.units.forEach(u=>{if(!ids.has(u))miss.push(u)});else [].concat(x.lots||x.lot).forEach(l=>{if(!lots.has(l))miss.push('lot '+l)})});const wm=(b.W||[]).length&&JSON.stringify(b.W)!==JSON.stringify(S.W||[]);
   if((miss.length||wm)&&!confirm('BOQ does not fully match this project:'+(miss.length?'\n• '+miss.length+' units not on the layout ('+miss.slice(0,6).join(', ')+'…)':'')+(wm?'\n• work item list differs':'')+'\nImport anyway?'))return;
   snap();S.boq=b;save();render();stat('BOQ imported – press Save to keep it')}catch(e){alert('Import error: '+e.message)}};f.click()}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-boqx],[data-boqt],[data-boqtab],[data-bqo],[data-boqi]');if(!t)return;e.preventDefault();
