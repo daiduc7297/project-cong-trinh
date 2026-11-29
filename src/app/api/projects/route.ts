@@ -4,21 +4,39 @@ import { applyPendingUpdates } from "@/lib/updates";
 import { requireUser } from "@/lib/session";
 import { stampPid } from "@/lib/backup";
 import {
+  lockFrom,
   publicProject,
   type ProjectDoc,
   type Role,
 } from "@/lib/access";
 
-export async function GET() {
+// ?meta=1 → list without the heavy `json` (name, rev, role, lock only).
+// The page polls this and downloads one project's json only when its rev changed.
+function metaProject(doc: ProjectDoc, role: Role | "member" | "xem") {
+  return {
+    id: String(doc._id),
+    name: String(doc.name || "Project"),
+    rev: Number(doc.rev || 0),
+    lock: lockFrom(doc),
+    updatedAt: doc.updatedAt ? Number(doc.updatedAt) : 0,
+    role: role || undefined,
+  };
+}
+
+export async function GET(req: Request) {
   const r = await requireUser();
   if ("error" in r) return r.error;
+  const meta = new URL(req.url).searchParams.get("meta") === "1";
+  const opts = meta ? { projection: { json: 0 } } : {};
   const db = await getDb();
   await applyPendingUpdates(db);
   const col = db.collection<ProjectDoc>("projects");
+  const out = (doc: ProjectDoc, role: Role | "member" | "xem") =>
+    meta ? metaProject(doc, role) : publicProject(doc, role);
   if (r.user.quickLogin && !r.user.isAdmin) {
-    const docs = await col.find({}).toArray();
+    const docs = await col.find({}, opts).toArray();
     return NextResponse.json({
-      projects: docs.map((doc) => publicProject(doc, "member")),
+      projects: docs.map((doc) => out(doc, "member")),
     });
   }
   const members = await db
@@ -34,11 +52,11 @@ export async function GET() {
     if (!ids.length) return NextResponse.json({ projects: [] });
   }
   const docs = ids
-    ? await col.find({ _id: { $in: ids } }).toArray()
-    : await col.find({}).toArray();
+    ? await col.find({ _id: { $in: ids } }, opts).toArray()
+    : await col.find({}, opts).toArray();
   return NextResponse.json({
     projects: docs.map((doc) =>
-      publicProject(doc, r.user.isAdmin ? "admin" : roleBy[String(doc._id)] || "xem"),
+      out(doc, r.user.isAdmin ? "admin" : roleBy[String(doc._id)] || "xem"),
     ),
   });
 }
