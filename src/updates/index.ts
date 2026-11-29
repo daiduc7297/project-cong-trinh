@@ -37,6 +37,9 @@ import dDaily30d20261125est from "./daily-30d-2026-11-25-est.json";
 import dDaily30d20261127b3 from "./daily-30d-2026-11-27-b3.json";
 import dDaily30d20261127b4 from "./daily-30d-2026-11-27-b4.json";
 import dDaily30d20261127est from "./daily-30d-2026-11-27-est.json";
+import dDaily30d20261129b3 from "./daily-30d-2026-11-29-b3.json";
+import dDaily30d20261129b4 from "./daily-30d-2026-11-29-b4.json";
+import dDaily30d20261129est from "./daily-30d-2026-11-29-est.json";
 export const UPDATES: ProjectUpdate[] = [
   u20261118lc11 as ProjectUpdate,
   u20261118lc11b as ProjectUpdate,
@@ -71,4 +74,7 @@ export const UPDATES: ProjectUpdate[] = [
   dDaily30d20261127b3 as ProjectUpdate,
   dDaily30d20261127b4 as ProjectUpdate,
   dDaily30d20261127est as ProjectUpdate,
+  dDaily30d20261129b3 as ProjectUpdate,
+  dDaily30d20261129b4 as ProjectUpdate,
+  dDaily30d20261129est as ProjectUpdate,
 ];
