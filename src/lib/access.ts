@@ -109,12 +109,53 @@ export function canDelete(role: Role | null): boolean {
   return role === "admin";
 }
 
+/** Kỹ sư (member) và người xem (xem) không thấy đơn giá / giá trị BOQ: bỏ `p` của từng dòng và giá trị các Bill khác, đánh dấu `np`. */
+export function stripBoqMoney(json: unknown): unknown {
+  const isStr = typeof json === "string";
+  if (isStr && !(json as string).includes('"boq"')) return json;
+  let o: Record<string, unknown>;
+  try {
+    o = isStr ? JSON.parse(json as string) : (json as Record<string, unknown>);
+  } catch {
+    return json;
+  }
+  const boq = o && (o.boq as Record<string, unknown> | undefined);
+  if (!boq || typeof boq !== "object") return json;
+  const bills = Array.isArray(boq.bills) ? (boq.bills as Record<string, unknown>[]) : [];
+  const out = {
+    ...o,
+    boq: {
+      ...boq,
+      np: 1,
+      bills: bills.map((b) => ({
+        ...b,
+        L: Array.isArray(b.L)
+          ? (b.L as Record<string, unknown>[]).map((l) => {
+              const { p: _p, ...rest } = l;
+              void _p;
+              return rest;
+            })
+          : b.L,
+      })),
+      other: Array.isArray(boq.other)
+        ? (boq.other as Record<string, unknown>[]).map((x) => {
+            const { a: _a, ...rest } = x;
+            void _a;
+            return rest;
+          })
+        : boq.other,
+    },
+  };
+  return isStr ? JSON.stringify(out) : out;
+}
+
 export function publicProject(doc: Document, role?: Role | null) {
   const lock = lockFrom(doc);
+  const hideMoney = role === "member" || role === "xem" || !role;
   return {
     id: String(doc._id),
     name: String(doc.name || "Project"),
-    json: doc.json,
+    json: hideMoney ? stripBoqMoney(doc.json) : doc.json,
     rev: Number(doc.rev || 0),
     lock,
     updatedAt: doc.updatedAt ? Number(doc.updatedAt) : 0,
