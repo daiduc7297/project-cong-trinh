@@ -22,7 +22,9 @@ export type UpdateOp =
   // merge fields into the resource with this code (res[]), e.g. lim
   | { op: "resource"; code: string; set: Json }
   // append value to the array at json[path...] (creates it), e.g. a new baseline in bls
-  | { op: "push"; path: string[]; value: unknown };
+  | { op: "push"; path: string[]; value: unknown }
+  // high-rise plan: merge fields into cells of hr.floors[id == floor] by cell code c (e.g. new outline p, area a)
+  | { op: "hrCells"; floor: string; cells: Record<string, Json> };
 
 export type ProjectUpdate = {
   id: string;
@@ -183,6 +185,21 @@ function applyOp(json: Json, op: UpdateOp): string {
       if (!Array.isArray(o[k])) o[k] = [];
       (o[k] as unknown[]).push(op.value);
       return `push ${op.path.join(".")}`;
+    }
+    case "hrCells": {
+      const floors = (Array.isArray((json.hr as Json)?.floors) ? (json.hr as Json).floors : []) as Json[];
+      const f = floors.find((x) => x.id === op.floor);
+      if (!f) return `hrCells ${op.floor}: floor not found`;
+      const cells = (Array.isArray(f.c) ? f.c : []) as Json[];
+      let n = 0;
+      for (const [code, set] of Object.entries(op.cells)) {
+        const c = cells.find((x) => x.c === code);
+        if (c) {
+          Object.assign(c, set);
+          n++;
+        }
+      }
+      return `hrCells ${op.floor}: ${n}/${Object.keys(op.cells).length}`;
     }
     case "resource": {
       const list = (Array.isArray(json.res) ? json.res : []) as Json[];
