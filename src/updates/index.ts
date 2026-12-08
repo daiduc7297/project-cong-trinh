@@ -16,6 +16,9 @@ import uB3Fix from "./2026-11-19-b3-fix-order.json";
 import uB4Lots from "./2026-11-19-b4-per-lot-3-zones.json";
 import uB3Nc from "./2026-11-19-b3-nc-like-sh25.json";
 import uB4Nc from "./2026-11-19-b4-nc-like-sh25.json";
+import dDaily30d20261208b3 from "./daily-30d-2026-12-08-b3.json";
+import dDaily30d20261208b4 from "./daily-30d-2026-12-08-b4.json";
+import dDaily30d20261208est from "./daily-30d-2026-12-08-est.json";
 import uEstSeq from "./2026-12-03-est-new-sequence.json";
 
 import dDaily30d20261122b3 from "./daily-30d-2026-11-22-b3.json";
@@ -126,5 +129,8 @@ export const UPDATES: ProjectUpdate[] = [
   dDaily30d20261207b3 as ProjectUpdate,
   dDaily30d20261207b4 as ProjectUpdate,
   dDaily30d20261207est as ProjectUpdate,
+  dDaily30d20261208b3 as ProjectUpdate,
+  dDaily30d20261208b4 as ProjectUpdate,
+  dDaily30d20261208est as ProjectUpdate,
   uEstSeq as ProjectUpdate,
 ];
