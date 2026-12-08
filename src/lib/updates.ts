@@ -24,7 +24,8 @@ export type UpdateOp =
   // append value to the array at json[path...] (creates it), e.g. a new baseline in bls
   | { op: "push"; path: string[]; value: unknown }
   // high-rise plan: merge fields into cells of hr.floors[id == floor] by cell code c (e.g. new outline p, area a)
-  | { op: "hrCells"; floor: string; cells: Record<string, Json> };
+  | { op: "hrCells"; floor: string; alt?: string[]; cells: Record<string, Json> };
+  // (alt: if no floor has this id, the first floor whose name n / short name s contains one of these, case-insensitive)
 
 export type ProjectUpdate = {
   id: string;
@@ -188,7 +189,10 @@ function applyOp(json: Json, op: UpdateOp): string {
     }
     case "hrCells": {
       const floors = (Array.isArray((json.hr as Json)?.floors) ? (json.hr as Json).floors : []) as Json[];
-      const f = floors.find((x) => x.id === op.floor);
+      const alt = (op.alt || []).map((a) => a.toLowerCase());
+      const f =
+        floors.find((x) => x.id === op.floor) ||
+        floors.find((x) => alt.some((a) => `${x.n || ""} ${x.s || ""}`.toLowerCase().includes(a)));
       if (!f) return `hrCells ${op.floor}: floor not found`;
       const cells = (Array.isArray(f.c) ? f.c : []) as Json[];
       let n = 0;

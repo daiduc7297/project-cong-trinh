@@ -18,6 +18,7 @@ import uB3Nc from "./2026-11-19-b3-nc-like-sh25.json";
 import uB4Nc from "./2026-11-19-b4-nc-like-sh25.json";
 import uEstSeq from "./2026-12-03-est-new-sequence.json";
 import uLc11RoofZ from "./2026-12-08-lc11-roof-z.json";
+import uLc11RoofZ2 from "./2026-12-08-lc11-roof-z-2.json";
 
 import dDaily30d20261122b3 from "./daily-30d-2026-11-22-b3.json";
 import dDaily30d20261122b4 from "./daily-30d-2026-11-22-b4.json";
@@ -129,4 +130,5 @@ export const UPDATES: ProjectUpdate[] = [
   dDaily30d20261207est as ProjectUpdate,
   uEstSeq as ProjectUpdate,
   uLc11RoofZ as ProjectUpdate,
+  uLc11RoofZ2 as ProjectUpdate,
 ];
