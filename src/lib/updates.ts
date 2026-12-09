@@ -27,6 +27,9 @@ export type UpdateOp =
   | { op: "hrCells"; floor: string; alt?: string[]; cells: Record<string, Json> }
   // replace holiday ranges overlapping [a,b] by the given ranges (keeps hols[] and hol[] in step)
   | { op: "holidays"; remove: [number, number]; add: { a: number; b: number; n: string }[] }
+  // move the per-lot pile rows (link ["L", [lot]], no work item) into one group right after the project row, with one
+  // pile row for all lots (link ["L"]), like Bonita 4; links to the removed rows are dropped; optional new baseline
+  | { op: "pilesToGroup"; group: string; row: string; s: number; f: number; res?: string; baseline?: string }
   // fixed plan dates by lot + work item name (W English part); throws (nothing saved) unless every item matches exactly one task.
   // dur = working days by the project calendar; dropBrokenPreds removes links the new dates break; baseline pushes a new bls entry
   | {
@@ -296,6 +299,63 @@ function planByKey(json: Json, op: Extract<UpdateOp, { op: "planByKey" }>): stri
   return `planByKey: ${hit.size}/${op.items.length} tasks, ${dropped} broken links dropped, ${added} added${op.baseline ? ", baseline pushed" : ""}`;
 }
 
+function pushBaseline(json: Json, title: string) {
+  const R = (Array.isArray(json.R) ? json.R : []) as Json[];
+  const n = R.length;
+  for (let i = n - 1; i >= 0; i--) {
+    const r = R[i];
+    if (!(i < n - 1 && (R[i + 1].lv as number) > (r.lv as number))) continue;
+    let a = Infinity,
+      b = -Infinity;
+    for (let j = i + 1; j < n && (R[j].lv as number) > (r.lv as number); j++) {
+      if (R[j].bs) a = Math.min(a, R[j].bs as number);
+      if (R[j].bf) b = Math.max(b, R[j].bf as number);
+    }
+    if (a < Infinity) {
+      r.bs = a;
+      r.ins = a;
+      r.bf = b;
+    }
+  }
+  const m: Record<string, [number, number]> = {};
+  for (const r of R) if (r.bs && r.bf) m[String(r.id)] = [r.bs as number, r.bf as number];
+  const bls = (Array.isArray(json.bls) ? json.bls : (json.bls = [])) as Json[];
+  const nb = Math.max(0, ...bls.map((x) => +(x.n as number) || 0)) + 1;
+  bls.push({ n: nb, d: (json.info as Json)?.status ?? 0, t: title, m });
+}
+
+function pilesToGroup(json: Json, op: Extract<UpdateOp, { op: "pilesToGroup" }>): string {
+  const R = (Array.isArray(json.R) ? json.R : []) as Json[];
+  const isPile = (r: Json) => !r.sum && r.wt == null && Array.isArray(r.link) && r.link[0] === "L" && Array.isArray(r.link[1]);
+  const gone = R.filter(isPile);
+  if (!gone.length) throw new Error("pilesToGroup: no per-lot pile rows found");
+  const ids = new Set(gone.map((r) => String(r.id)));
+  const keep = R.filter((r) => !isPile(r));
+  let dropped = 0;
+  for (const r of keep) {
+    if (!r.pred) continue;
+    const parts = String(r.pred)
+      .split(/[;,]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    const ok = parts.filter((t) => !ids.has((/^(\d+)/.exec(t) || [])[1] || ""));
+    dropped += parts.length - ok.length;
+    r.pred = ok.join("; ");
+  }
+  const cal = calendar(json);
+  let id = Math.max(0, ...R.map((r) => +(r.id as number) || 0));
+  const dur = Math.max(1, cal.idx(op.f + 1) - cal.idx(op.s));
+  const rows: Json[] = [
+    { id: ++id, lv: 2, name: op.group, dur: 0, pred: "", res: "", pct: 0, note: "", bs: op.s, bf: op.f, ins: op.s, af: 0, link: null, as: 0, sum: true, mile: false },
+    { id: ++id, lv: 3, name: op.row, dur, pred: "", res: op.res || "", pct: 0, note: "", bs: op.s, bf: op.f, ins: op.s, af: 0, link: ["L"], as: 0, sum: false, mile: false, fix: true },
+  ];
+  const at = keep.findIndex((r) => (r.lv as number) === 1);
+  keep.splice(at + 1, 0, ...rows);
+  json.R = keep;
+  if (op.baseline) pushBaseline(json, op.baseline);
+  return `pilesToGroup: ${gone.length} pile rows moved into one, ${dropped} links dropped${op.baseline ? ", baseline pushed" : ""}`;
+}
+
 function holidays(json: Json, op: Extract<UpdateOp, { op: "holidays" }>): string {
   let hols = (Array.isArray(json.hols) ? json.hols : null) as { a: number; b: number; n: string }[] | null;
   if (!hols) {
@@ -390,6 +450,8 @@ export function applyOp(json: Json, op: UpdateOp): string {
     }
     case "holidays":
       return holidays(json, op);
+    case "pilesToGroup":
+      return pilesToGroup(json, op);
     case "planByKey":
       return planByKey(json, op);
     case "resource": {
