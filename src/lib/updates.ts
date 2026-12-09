@@ -24,7 +24,18 @@ export type UpdateOp =
   // append value to the array at json[path...] (creates it), e.g. a new baseline in bls
   | { op: "push"; path: string[]; value: unknown }
   // high-rise plan: merge fields into cells of hr.floors[id == floor] by cell code c (e.g. new outline p, area a)
-  | { op: "hrCells"; floor: string; alt?: string[]; cells: Record<string, Json> };
+  | { op: "hrCells"; floor: string; alt?: string[]; cells: Record<string, Json> }
+  // replace holiday ranges overlapping [a,b] by the given ranges (keeps hols[] and hol[] in step)
+  | { op: "holidays"; remove: [number, number]; add: { a: number; b: number; n: string }[] }
+  // fixed plan dates by lot + work item name (W English part); throws (nothing saved) unless every item matches exactly one task.
+  // dur = working days by the project calendar; dropBrokenPreds removes links the new dates break; baseline pushes a new bls entry
+  | {
+      op: "planByKey";
+      items: { lot: string; w: string; s: number; f: number }[];
+      dropBrokenPreds?: boolean;
+      addTasks?: Json[];
+      baseline?: string;
+    };
   // (alt: if no floor has this id, the first floor whose name n / short name s contains one of these, case-insensitive)
 
 export type ProjectUpdate = {
@@ -134,7 +145,145 @@ function walk(json: Json, path: string[]): Json {
   return o;
 }
 
-function applyOp(json: Json, op: UpdateOp): string {
+type Cal = { idx: (d: number) => number };
+function calendar(json: Json): Cal {
+  const info = (json.info || {}) as Json;
+  const wd = +(info.wd as number) || 7;
+  const h = new Set<number>();
+  for (const x of ((json.hols as Json[]) || []) as { a: number; b: number }[]) for (let d = x.a; d <= x.b && d - x.a < 400; d++) h.add(d);
+  const B0 = (+(info.start as number) || 20000) - 1500;
+  const N = 4400;
+  const IDX = new Int32Array(N);
+  let k = 0;
+  for (let d = 0; d < N; d++) {
+    const day = B0 + d;
+    const w = new Date(day * 864e5).getUTCDay();
+    let ok = !h.has(day);
+    if (wd <= 6 && w === 0) ok = false;
+    if (wd <= 5 && w === 6) ok = false;
+    IDX[d] = k;
+    if (ok) k++;
+  }
+  return { idx: (d: number) => IDX[d - B0] };
+}
+const normW = (s: unknown) =>
+  String(s || "").split(" / ")[0].replace(/[–—]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
+
+function planByKey(json: Json, op: Extract<UpdateOp, { op: "planByKey" }>): string {
+  const R = (Array.isArray(json.R) ? json.R : []) as Json[];
+  const W = ((Array.isArray(json.W) ? json.W : []) as unknown[]).map(normW);
+  const cal = calendar(json);
+  const lotOf = (r: Json, lot: string) =>
+    r.lot === lot || (Array.isArray(r.lot) && (r.lot as string[]).includes(lot));
+  const miss: string[] = [];
+  const hit = new Set<Json>();
+  for (const it of op.items) {
+    const w = normW(it.w);
+    const m = R.filter((r) => !r.sum && r.wt != null && W[r.wt as number] === w && lotOf(r, it.lot));
+    if (m.length !== 1 || hit.has(m[0])) {
+      miss.push(`${it.lot}/${it.w}: ${m.length}`);
+      continue;
+    }
+    const r = m[0];
+    hit.add(r);
+    const s0 = cal.idx(it.s);
+    const f0 = cal.idx(it.f + 1); // first working index after the finish day
+    r.ins = it.s;
+    r.bs = it.s;
+    r.bf = it.f;
+    r.dur = Math.max(1, f0 - s0);
+    r.fix = true;
+  }
+  if (miss.length) throw new Error(`planByKey: no unique match for ${miss.slice(0, 8).join("; ")}${miss.length > 8 ? ` (+${miss.length - 8})` : ""}`);
+  let dropped = 0;
+  if (op.dropBrokenPreds) {
+    const byId = new Map(R.map((r) => [String(r.id), r]));
+    const se = (r: Json) => {
+      if (!r.ins) return null;
+      const s = cal.idx(r.ins as number);
+      return { s, f: s + (+(r.dur as number) || 0) };
+    };
+    for (const r of hit) {
+      const me = se(r);
+      if (!me || !r.pred) continue;
+      const keep: string[] = [];
+      for (const raw of String(r.pred).split(/[;,]/)) {
+        const t = raw.trim();
+        if (!t) continue;
+        const m = /^(\d+)\s*(FS|SS|FF|SF)?\s*([+-]\s*\d+)?/i.exec(t);
+        const p = m && byId.get(m[1]);
+        const ps = p && !p.sum ? se(p) : null;
+        if (!m || !ps) {
+          keep.push(t);
+          continue;
+        }
+        const ty = (m[2] || "FS").toUpperCase();
+        const g = m[3] ? +m[3].replace(/\s/g, "") : 0;
+        const d = me.f - me.s;
+        const c = ty === "FS" ? ps.f + g : ty === "SS" ? ps.s + g : ty === "FF" ? ps.f + g - d : ps.s + g - d;
+        if (c > me.s) dropped++;
+        else keep.push(t);
+      }
+      r.pred = keep.join("; ");
+    }
+  }
+  let added = 0;
+  if (op.addTasks?.length) {
+    let id = Math.max(0, ...R.map((r) => +(r.id as number) || 0));
+    for (const t of op.addTasks) {
+      R.push({ pct: 0, note: "", af: 0, as: 0, link: null, pred: "", res: "", ...t, id: ++id });
+      added++;
+    }
+  }
+  if (op.baseline) {
+    // summary dates from children (by outline level), then a new baseline entry from bs/bf
+    const n = R.length;
+    for (let i = n - 1; i >= 0; i--) {
+      const r = R[i];
+      if (!(i < n - 1 && (R[i + 1].lv as number) > (r.lv as number))) continue;
+      let a = Infinity,
+        b = -Infinity;
+      for (let j = i + 1; j < n && (R[j].lv as number) > (r.lv as number); j++) {
+        if (R[j].bs) a = Math.min(a, R[j].bs as number);
+        if (R[j].bf) b = Math.max(b, R[j].bf as number);
+      }
+      if (a < Infinity) {
+        r.bs = a;
+        r.ins = a;
+        r.bf = b;
+      }
+    }
+    const m: Record<string, [number, number]> = {};
+    for (const r of R) if (r.bs && r.bf) m[String(r.id)] = [r.bs as number, r.bf as number];
+    const bls = (Array.isArray(json.bls) ? json.bls : (json.bls = [])) as Json[];
+    const nb = Math.max(0, ...bls.map((x) => +(x.n as number) || 0)) + 1;
+    bls.push({ n: nb, d: (json.info as Json)?.status ?? 0, t: op.baseline, m });
+  }
+  return `planByKey: ${hit.size}/${op.items.length} tasks, ${dropped} broken links dropped, ${added} added${op.baseline ? ", baseline pushed" : ""}`;
+}
+
+function holidays(json: Json, op: Extract<UpdateOp, { op: "holidays" }>): string {
+  let hols = (Array.isArray(json.hols) ? json.hols : null) as { a: number; b: number; n: string }[] | null;
+  if (!hols) {
+    const a = ((json.hol as number[]) || []).slice().sort((x, y) => x - y);
+    hols = [];
+    for (const d of a) {
+      const l = hols[hols.length - 1];
+      if (l && d === l.b + 1) l.b = d;
+      else hols.push({ a: d, b: d, n: "Holiday" });
+    }
+  }
+  const [x, y] = op.remove;
+  const kept = hols.filter((h) => h.b < x || h.a > y);
+  const out = [...kept, ...op.add].sort((p, q) => p.a - q.a);
+  json.hols = out;
+  const hol: number[] = [];
+  for (const h of out) for (let d = h.a; d <= h.b; d++) hol.push(d);
+  json.hol = hol;
+  return `holidays: ${hols.length - kept.length} removed, ${op.add.length} added`;
+}
+
+export function applyOp(json: Json, op: UpdateOp): string {
   switch (op.op) {
     case "merge": {
       const o = walk(json, op.path);
@@ -205,6 +354,10 @@ function applyOp(json: Json, op: UpdateOp): string {
       }
       return `hrCells ${op.floor}: ${n}/${Object.keys(op.cells).length}`;
     }
+    case "holidays":
+      return holidays(json, op);
+    case "planByKey":
+      return planByKey(json, op);
     case "resource": {
       const list = (Array.isArray(json.res) ? json.res : []) as Json[];
       const r = list.find((x) => x.code === op.code);
