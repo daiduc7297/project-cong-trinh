@@ -179,7 +179,10 @@ function planByKey(json: Json, op: Extract<UpdateOp, { op: "planByKey" }>): stri
   const hit = new Set<Json>();
   for (const it of op.items) {
     const w = normW(it.w);
-    const m = R.filter((r) => !r.sum && r.wt != null && W[r.wt as number] === w && lotOf(r, it.lot));
+    // work item by the W list name, or (W renamed since) by the task's own name
+    const m = R.filter(
+      (r) => !r.sum && r.wt != null && (W[r.wt as number] === w || normW(r.name) === w) && lotOf(r, it.lot),
+    );
     if (m.length !== 1 || hit.has(m[0])) {
       miss.push(`${it.lot}/${it.w}: ${m.length}`);
       continue;
