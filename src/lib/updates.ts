@@ -31,7 +31,17 @@ export type UpdateOp =
   // dur = working days by the project calendar; dropBrokenPreds removes links the new dates break; baseline pushes a new bls entry
   | {
       op: "planByKey";
-      items: { lot: string; w: string; s: number; f: number }[];
+      // optional: dur (working days), ins, fix, preds (resolved by lot + work item; w "#pile" = pile row of the lot) -> task is linked, not fixed
+      items: {
+        lot: string;
+        w: string;
+        s: number;
+        f: number;
+        dur?: number;
+        ins?: number;
+        fix?: boolean;
+        preds?: { lot?: string; w: string; t: string; g: number }[];
+      }[];
       dropBrokenPreds?: boolean;
       addTasks?: Json[];
       baseline?: string;
@@ -177,26 +187,47 @@ function planByKey(json: Json, op: Extract<UpdateOp, { op: "planByKey" }>): stri
     r.lot === lot || (Array.isArray(r.lot) && (r.lot as string[]).includes(lot));
   const miss: string[] = [];
   const hit = new Set<Json>();
-  for (const it of op.items) {
-    const w = normW(it.w);
-    // work item by the W list name, or (W renamed since) by the task's own name
-    const m = R.filter(
-      (r) => !r.sum && r.wt != null && (W[r.wt as number] === w || normW(r.name) === w) && lotOf(r, it.lot),
+  // work item by the W list name, or (W renamed since) by the task's own name; "#pile" = the lot's pile row
+  const find = (lot: string, wName: string) => {
+    if (wName === "#pile")
+      return R.filter(
+        (r) => !r.sum && r.wt == null && Array.isArray(r.link) && r.link[0] === "L" && ((r.link[1] as string[]) || []).includes(lot),
+      );
+    const w = normW(wName);
+    return R.filter(
+      (r) => !r.sum && r.wt != null && (W[r.wt as number] === w || normW(r.name) === w) && lotOf(r, lot),
     );
+  };
+  const todo: [Json, (typeof op.items)[number]][] = [];
+  for (const it of op.items) {
+    const m = find(it.lot, it.w);
     if (m.length !== 1 || hit.has(m[0])) {
       miss.push(`${it.lot}/${it.w}: ${m.length}`);
       continue;
     }
-    const r = m[0];
-    hit.add(r);
-    const s0 = cal.idx(it.s);
-    const f0 = cal.idx(it.f + 1); // first working index after the finish day
-    r.ins = it.s;
-    r.bs = it.s;
-    r.bf = it.f;
-    r.dur = Math.max(1, f0 - s0);
-    r.fix = true;
+    hit.add(m[0]);
+    todo.push([m[0], it]);
   }
+  for (const [, it] of todo)
+    for (const p of it.preds || []) {
+      const m = find(p.lot || it.lot, p.w);
+      if (m.length !== 1) miss.push(`pred ${p.lot || it.lot}/${p.w}: ${m.length}`);
+    }
+  if (!miss.length)
+    for (const [r, it] of todo) {
+      const s0 = cal.idx(it.s);
+      const f0 = cal.idx(it.f + 1); // first working index after the finish day
+      r.ins = it.ins ?? it.s;
+      r.bs = it.s;
+      r.bf = it.f;
+      r.dur = it.dur ?? Math.max(1, f0 - s0);
+      if (it.preds) {
+        r.pred = it.preds
+          .map((p) => `${find(p.lot || it.lot, p.w)[0].id}${p.t}${p.g < 0 ? "" : "+"}${p.g}`)
+          .join("; ");
+        r.fix = it.fix ?? false;
+      } else r.fix = it.fix ?? true;
+    }
   if (miss.length) throw new Error(`planByKey: no unique match for ${miss.slice(0, 8).join("; ")}${miss.length > 8 ? ` (+${miss.length - 8})` : ""}`);
   let dropped = 0;
   if (op.dropBrokenPreds) {

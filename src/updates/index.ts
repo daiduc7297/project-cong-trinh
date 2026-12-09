@@ -22,6 +22,7 @@ import uLc11RoofZ2 from "./2026-12-08-lc11-roof-z-2.json";
 import uB3Site from "./2026-12-09-b3-site-schedule.json";
 import uB3Site2 from "./2026-12-09-b3-site-schedule-2.json";
 import uB3SiteUp from "./2026-12-09-b3-site-bottom-up.json";
+import uB3SiteLinks from "./2026-12-09-b3-site-old-links.json";
 import dDaily30d20261209b3retry from "./daily-30d-2026-12-09-b3-retry.json";
 
 import dDaily30d20261122b3 from "./daily-30d-2026-11-22-b3.json";
@@ -145,4 +146,5 @@ export const UPDATES: ProjectUpdate[] = [
   uB3Site as ProjectUpdate,
   uB3Site2 as ProjectUpdate,
   uB3SiteUp as ProjectUpdate,
+  uB3SiteLinks as ProjectUpdate,
 ];
