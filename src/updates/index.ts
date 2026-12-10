@@ -1,5 +1,8 @@
 // Updates applied once to live project data (see src/lib/updates.ts).
 // Add a JSON file here and list it below; never edit or reuse an id that already ran.
+import dDaily30d20261210b3 from "./daily-30d-2026-12-10-b3.json";
+import dDaily30d20261210b4 from "./daily-30d-2026-12-10-b4.json";
+import dDaily30d20261210est from "./daily-30d-2026-12-10-est.json";
 import type { ProjectUpdate } from "@/lib/updates";
 import u20261118lc11 from "./2026-11-18-lc11-labour-bell.json";
 import u20261118lc11b from "./2026-11-18-lc11-labour-bell-2.json";
@@ -151,4 +154,7 @@ export const UPDATES: ProjectUpdate[] = [
   uB3SiteLinks as ProjectUpdate,
   uB3SitePiles as ProjectUpdate,
   uB3SiteLogic as ProjectUpdate,
+  dDaily30d20261210b3 as ProjectUpdate,
+  dDaily30d20261210b4 as ProjectUpdate,
+  dDaily30d20261210est as ProjectUpdate,
 ];
