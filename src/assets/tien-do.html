@@ -1084,14 +1084,17 @@ function fzFit(){const f=V.foc;if(!f||!f.fit)return;f.fit=0;const w=document.get
 const BGD={url:'',data:''};
 async function bgLoad(){const u=S.plan&&S.plan.bg;if(!u||/^data:/.test(u)||BGD.url===u)return;try{const b=await (await fetch(u)).blob();BGD.data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});BGD.url=u}catch(e){}}
 /* mặt bằng cho PDF: vẽ sẵn nền bản vẽ + các căn thành 1 ảnh (tránh html2canvas bỏ ảnh trong SVG) */
-async function gplanImg(k){const P=S.plan;if(!P||!P.bg)return gplan(k,0);
+/* nền bản vẽ chỉ giải mã 1 lần cho mọi trang mặt bằng của PDF */
+const BGI={src:'',im:null};
+async function gplanCanvas(k){const P=S.plan;if(!P||!P.bg)return null;
  const ld=src=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src});
  try{await bgLoad();const sc=2,cv=document.createElement('canvas');cv.width=Math.round(P.W*sc);cv.height=Math.round(P.H*sc);const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
-  try{const bi=await ld(BGD.url===P.bg&&BGD.data?BGD.data:P.bg);g.drawImage(bi,0,0,cv.width,cv.height)}catch(e){}
+  try{const src=BGD.url===P.bg&&BGD.data?BGD.data:P.bg;if(BGI.src!==src||!BGI.im){BGI.im=await ld(src);BGI.src=src}g.drawImage(BGI.im,0,0,cv.width,cv.height)}catch(e){}
   let sv=gplan(k,0).replace(/<rect width="[\d.]+" height="[\d.]+" fill="#fff"\/><image [^>]*\/>/,'').replace(/<svg class="[^"]*" id="[^"]*" width="[\d.]+" height="[\d.]+"/,`<svg width="${cv.width}" height="${cv.height}"`);
   sv=sv.replace(/(<svg[^>]*>)/,'$1<style>.u{fill:rgba(255,255,255,.25);stroke:#475569;stroke-width:.7}.u.on{fill:#22a85a;fill-opacity:.82}text{fill:#0f172a;font-family:Arial,Helvetica,sans-serif;text-anchor:middle;dominant-baseline:central}</style>');
   const im=await ld('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sv));g.drawImage(im,0,0,cv.width,cv.height);
-  return`<img src="${cv.toDataURL('image/jpeg',.9)}" style="width:${P.W}px;height:${P.H}px;display:block">`}catch(e){console.error('gplanImg',e);return gplan(k,0)}}
+  return cv}catch(e){console.error('gplanCanvas',e);return null}}
+async function gplanImg(k){const P=S.plan,cv=await gplanCanvas(k);if(!cv)return gplan(k,0);return`<img src="${cv.toDataURL('image/jpeg',.9)}" style="width:${P.W}px;height:${P.H}px;display:block">`}
 function bgT(){V.nobg=false;return''}
 /* Edit OFF: tapping a unit opens its work-item panel. Edit ON: tapping marks it done. */
 function gEd(){if(!canWrite())return false;if(V.ged==null)V.ged=!!(FIELD||ROLE==='member');return V.ged}
@@ -1105,12 +1108,23 @@ function gHTML(){const P=S.plan,us=gU(),n=us.length;let key,head;
  const svg=`<div id="gwrap" class="${ed&&V.multi?'multi':''}">${gplan(key,1)}</div>`;
  return`<div class="pl gp">${fzBar()}<div class="row gh">${head}${canWrite()?`<button data-ged="1" class="${ed?'on':''}" title="Edit ON: tap a unit to mark it done. Edit OFF: tap a unit to see its work items.">Edit: ${ed?'ON':'OFF'}</button>`:''}${ed?`<button data-multi="1" class="${V.multi?'on':''}" title="Turn on, then drag with a finger or mouse to mark many units; two fingers to zoom">Multi-mark</button>`:''}</div>${pane?`<div class="hzg"><div class="hzw">${svg}</div>${pane}</div>`:svg}<details id="gt" class="gtools"${V.gt?' open':''}><summary>⋯ Edit layout</summary>${tools}</details></div>`}
 /* ---- xuất PDF ---- */
-const need=(url,g)=>window[g]?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=url;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+const NEEDP={},need=(url,g)=>window[g]?Promise.resolve():(NEEDP[url]||(NEEDP[url]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=url;s.onload=ok;s.onerror=e=>{delete NEEDP[url];s.remove();no(e)};document.head.appendChild(s)})));
+const PDFLIB=[['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf'],['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','html2canvas']];
+/* tải sẵn thư viện PDF khi trình duyệt rảnh, để lần bấm Export đầu tiên không phải chờ tải */
+function pdfPreload(){const go=()=>PDFLIB.forEach(([u,g])=>need(u,g).catch(()=>{}));window.requestIdleCallback?requestIdleCallback(go,{timeout:5000}):setTimeout(go,3000)}
 const RPW=1000; /* PDF báo cáo: mọi trang cùng khổ A4 dọc, cùng bề rộng → các bảng đều nhau, full khổ giấy */
-async function makePdf(o){stat('Creating PDF…');await need('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf');await need('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','html2canvas');await bgLoad();
+async function makePdf(o){stat('Creating PDF…');await Promise.all(PDFLIB.map(([u,g])=>need(u,g)));await bgLoad();
  const{jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'pt',format:'a4'}),box=document.createElement('div');box.className='pdfbox';
  box.style.cssText='position:fixed;left:-99999px;top:0;background:#fff;color:#000;font:12px Arial;--bg:#fff;--fg:#000;--mut:#64748b;--card:#f1f5f9;--bd:#999;--ok:#22a85a;--ac:#1f6f8b;--in:#fff';document.body.appendChild(box);
- const page=async(html,w,fmt)=>{box.style.width=w=='auto'?'max-content':w+'px';box.innerHTML=html;const cv=await html2canvas(box,{scale:fmt=='a3'?3:1.8,backgroundColor:'#fff'});let pw,ph,or;if(fmt=='a3'){pw=1190.55;ph=841.89;or='landscape'}else if(fmt=='a4p'||cv.height>cv.width*1.05){pw=595.28;ph=841.89;or='portrait'}else{pw=841.89;ph=595.28;or='landscape'}doc.addPage(fmt=='a3'?'a3':'a4',or);const m=15,r=Math.min((pw-2*m)/cv.width,(ph-2*m)/cv.height);doc.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',m,m,cv.width*r,cv.height*r)};
+ /* html2canvas mặc định sao chép cả trang web mỗi lần chụp → bỏ qua mọi thứ ngoài khung in */
+ const IGN=el=>el.parentNode===document.body&&el!==box;
+ const put=(cv,fmt)=>{let pw,ph,or;if(fmt=='a3'){pw=1190.55;ph=841.89;or='landscape'}else if(fmt=='a4p'||cv.height>cv.width*1.05){pw=595.28;ph=841.89;or='portrait'}else{pw=841.89;ph=595.28;or='landscape'}doc.addPage(fmt=='a3'?'a3':'a4',or);const m=15,r=Math.min((pw-2*m)/cv.width,(ph-2*m)/cv.height);doc.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',m,m,cv.width*r,cv.height*r)};
+ const page=async(html,w,fmt)=>{box.style.width=w=='auto'?'max-content':w+'px';box.innerHTML=html;put(await html2canvas(box,{scale:fmt=='a3'?2:1.8,backgroundColor:'#fff',ignoreElements:IGN}),fmt)};
+ /* trang mặt bằng: ghép tiêu đề + ảnh mặt bằng thẳng trên canvas, không chụp lại bằng html2canvas */
+ const planPage=async(title,sub,k)=>{const P=S.plan,pc=await gplanCanvas(k);if(!pc){await page('<h3>'+esc(title)+'</h3>'+(sub?'<div style="margin:2px 0 4px"><b>'+esc(sub)+'</b></div>':'')+gplan(k,0),Math.max(P.W,700));return}
+  const sc=pc.width/P.W,W=Math.round(Math.max(P.W,700)*sc),hd=Math.round((sub?52:32)*sc),cv=document.createElement('canvas');cv.width=W;cv.height=hd+pc.height;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#000';g.textBaseline='top';
+  let fs=17;g.font='bold '+fs*sc+'px Arial,Helvetica,sans-serif';while(fs>9&&g.measureText(title).width>W-8*sc){fs--;g.font='bold '+fs*sc+'px Arial,Helvetica,sans-serif'}g.fillText(title,0,4*sc);
+  if(sub){g.font='bold '+12*sc+'px Arial,Helvetica,sans-serif';g.fillText(sub,0,30*sc)}g.drawImage(pc,0,hd);put(cv)};
 
  const c=compute(),ttl=(t)=>`<h2 style="margin:0 0 6px">${t} – ${esc(S.info.name)} (${fd(S.info.status)})</h2>`;
  if(o.a){cal();const R=S.R,w=wbs(),vis=COLS.map(x=>x[0]).filter(k=>!hid().includes(k)),dw0=+V.dw;let gsv=gantt(c,true);const VP0=visPos(c,true),VI=R.map((_,i)=>i).filter(i=>VP0[i]>=0),bli=blIdx(),bn=(S.bls||[])[bli]?blName(S.bls[bli],bli):'none';
@@ -1154,8 +1168,8 @@ async function makePdf(o){stat('Creating PDF…');await need('https://cdnjs.clou
  if(o.c){const strip=s=>s.replace(/<button.*?<\/button>/g,'').replace(/<div class="row"><b>Task.*?<\/div>/,'');
   if(isH()){const X=hCtx();if(X)for(const a of S.hr.acts||[]){const ls=S.R.filter(r=>r.hk==a.k&&r.hf);if(o.d&&!ls.some(r=>((S.done||{})['t'+r.id]||[]).length))continue;await page('<h3>'+esc(a.n)+'</h3>'+hElev(X,a.k,0),1100)}}
   else if(S.plan==='p3'){D.W.forEach((n,i)=>{});for(let i=0;i<D.W.length;i++){if(o.d&&!(S.done[i]||[]).length)continue;V.pw=i;await page(`<h3>${i+1}. ${esc(D.W[i])}</h3>`+strip(planHTML()),900)}}
-  else if(isG()&&S.W){for(let i=0;i<S.W.length;i++){const k='w'+i;if(o.d&&!(S.done[k]||[]).length)continue;const us=gU(),dd=new Set(S.done[k]||[]),zs='Total: '+us.filter(u=>dd.has(u.id)).length+'/'+us.length;await page('<h3>'+(i+1)+'. '+esc(S.W[i])+'</h3><div style="margin:2px 0 4px"><b>'+zs+'</b></div>'+(await gplanImg(k)),Math.max(S.plan.W,700))}}
-  else if(isG())S.R.forEach(()=>{}),await(async()=>{for(const r of S.R){if(r.sum)continue;const k='t'+r.id;if(o.d&&!(S.done[k]||[]).length)continue;const n=gU().length,dn=(S.done[k]||[]).length;await page(`<h3>${r.id}. ${esc(r.name)} – ${dn}/${n}</h3>`+(await gplanImg(k)),Math.max(S.plan.W,700))}})();
+  else if(isG()&&S.W){for(let i=0;i<S.W.length;i++){const k='w'+i;if(o.d&&!(S.done[k]||[]).length)continue;const us=gU(),dd=new Set(S.done[k]||[]),zs='Total: '+us.filter(u=>dd.has(u.id)).length+'/'+us.length;await planPage((i+1)+'. '+S.W[i],zs,k)}}
+  else if(isG())S.R.forEach(()=>{}),await(async()=>{for(const r of S.R){if(r.sum)continue;const k='t'+r.id;if(o.d&&!(S.done[k]||[]).length)continue;const n=gU().length,dn=(S.done[k]||[]).length;await planPage(`${r.id}. ${r.name} – ${dn}/${n}`,'',k)}})();
   }
  box.remove();if(doc.getNumberOfPages()>1)doc.deletePage(1);const blob=doc.output('blob'),fn=(S.info.name||'bao-cao').replace(/[^\w\-]+/g,'_')+'.pdf';
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;a.click();stat('PDF created')}
@@ -1169,7 +1183,7 @@ async function boot(){try{
  ingest(list.d.projects);const keys=Object.keys(ALL);
  if(!keys.length){stat('No projects yet — admin: run npm run seed or press ＋ Add project');fillPj();applyRole();return}
  CUR=(l&&l.CUR&&ALL[l.CUR])?l.CUR:keys[0];if(!(await ensureJson(CUR))){stat('Could not load project');fillPj();applyRole();return}S=JSON.parse(ALL[CUR].json);REV=ALL[CUR].jr||0;ROLE=ALL[CUR].role||(ME.isAdmin?'admin':'xem');lastSaved=ALL[CUR].json;
- fillPj();applyRole();render();DIRTY=false;lsSet();svBtn();
+ fillPj();applyRole();render();DIRTY=false;lsSet();svBtn();pdfPreload();
  clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)refreshList()},15000);
  window.addEventListener('beforeunload',e=>{if(isDirty()){e.preventDefault();e.returnValue=''}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshList()});
