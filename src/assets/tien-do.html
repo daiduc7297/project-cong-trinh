@@ -645,10 +645,27 @@ function m4HTML(){m4V0();const L=m4Lots(),I=S.m4d.lotInfo||{},o=V.m4o,b=(k,t)=>`
  <div class="m4s"><div class="m4n" style="margin-bottom:4px">Model elements (click to select)</div><div id="m4s"></div></div></div><div id="m4i"></div><div id="m4tb"></div><div id="m4mx"></div></div>`}
 function m4Refresh(){if(!isM4()||V.tab!=2)return;const X=m4Ctx();if(!X.c||X.c.err.length)return;m4Color(X);const s=$('#m4s'),i=$('#m4i'),d=$('#m4d'),dt=$('#m4dt');
  if(s)s.innerHTML=m4Side(X);if(i)i.innerHTML=m4Info(X);{const ln=$('#m4ln'),tb=$('#m4tb'),mx=$('#m4mx');if(ln)ln.innerHTML=m4Line(X);if(tb){const w=tb.querySelector('.m4tw'),sc=w?[w.scrollTop,w.scrollLeft]:null;tb.innerHTML=m4Tbl(X);const w2=tb.querySelector('.m4tw');if(sc&&w2){w2.scrollTop=sc[0];w2.scrollLeft=sc[1]}}if(mx)mx.innerHTML=m4Mx(X)}if(d)d.textContent=`${V.m4l} · ${V.m4m=='plan'?'Plan':'Actual'} at ${fd(m4Day())}`;if(dt&&document.activeElement!==dt)dt.value=iso(m4Day())}
+/* ---- PDF: 3D picture of each pit (actual at the report date, status colours) + work items with % ---- */
+async function m4Snap(lots){await m4Load();if(!M4.model||!window.THREE)return{};m4V0();m4Init();const T=THREE,W=1200,H=900,out={};
+ let r;try{r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})}catch(e){return{}}r.setPixelRatio(1);r.setSize(W,H);r.localClippingEnabled=true;
+ const cam=new T.PerspectiveCamera(36,W/H,.1,300);cam.position.set(13.5,9.5,19);cam.lookAt(0,-1,2.8);
+ const sv={l:V.m4l,m:V.m4m,c:V.m4c,k:V.m4k,o:V.m4o};Object.assign(V,{m4m:'act',m4c:'st',m4k:null,m4o:{top:1,tam:1,pipe:1,ghost:1}});
+ try{for(const l of lots){V.m4l=l;m4Build();m4Color(m4Ctx());r.render(M4.sc,cam);out[l]=r.domElement.toDataURL('image/jpeg',.9)}}
+ finally{Object.assign(V,{m4l:sv.l,m4m:sv.m,m4c:sv.c,m4k:sv.k,m4o:sv.o});m4Build();try{m4Color(m4Ctx())}catch(e){}r.dispose();try{r.forceContextLoss()}catch(e){}}return out}
+function m4PdfPit(X,l,img){const I=S.m4d.lotInfo||{},ix=m4Rows(l),rd=S.info.status||S.info.start,A=[];ix.forEach(i=>{const w=S.R[i].wt;if(!A.includes(w))A.push(w)});
+ const st=g=>{const k=m4Cls(g),L=M4C[k=='na'?'no':k];return`<span class="m4pill" style="color:${L[1]};background:${L[2]}">${L[0]}</span>`},all=m4Agg(X,ix);
+ const rows=A.map(w=>{const jx=ix.filter(i=>S.R[i].wt===w),g=m4Agg(X,jx),s0=Math.min(...jx.map(i=>S.R[i].bs||X.c.sd[i])),f0=Math.max(...jx.map(i=>S.R[i].bf||X.c.fn[i]));
+  return`<tr><td style="text-align:left;white-space:normal;min-width:170px">${esc(m4Wn(w))}<div class="m4ps">${jx.length} activit${jx.length>1?'ies':'y'}</div></td><td style="white-space:nowrap;font-size:11px">${fd(s0)} →<br>${fd(f0)}</td><td style="min-width:130px">${m4Bar(Math.round(g.a),Math.round(g.p))}</td><td>${Math.round(g.p)}%</td><td>${st(g)}</td></tr>`}).join('');
+ const g=ix.find(i=>(S.R[i].m4||[]).some(x=>x[0]==='gate')),gate=g==null?'':(X.c.pc[g]>=1?'<div class="m4gate ok">✔ Grouting acceptance done – lining demolition may start.</div>':`<div class="m4gate">🔒 Grouting acceptance not done yet (plan ${fd(S.R[g].bs||X.c.sd[g])} → ${fd(S.R[g].bf||X.c.fn[g])}, actual ${Math.round(X.c.pc[g]*100)}%).</div>`);
+ const sw=c=>`<i style="display:inline-block;width:12px;height:10px;background:${c};border-radius:2px;vertical-align:middle;margin:0 4px 0 10px"></i>`;
+ return`<div style="display:flex;align-items:baseline;gap:14px;margin:4px 0 8px"><span style="font-size:20px;font-weight:700">${esc(l)}</span><span style="color:#64748b">${esc(I[l]||'')}</span><span style="margin-left:auto;font-size:14px">Actual <b>${all?Math.round(all.a):0}%</b> · Plan <b>${all?Math.round(all.p):0}%</b> at ${fd(rd)} &nbsp;${all?st(all):''}</span></div>
+ <div style="display:grid;grid-template-columns:minmax(0,54fr) minmax(0,46fr);gap:16px;align-items:start"><div>${img?`<img src="${img}" style="width:100%;display:block;border:1px solid #cbd5e1;border-radius:6px">`:'<div class="m4n" style="padding:40px;border:1px dashed #cbd5e1">3D model could not be rendered</div>'}
+ <div style="font-size:11px;color:#475569;margin-top:4px">${sw('#1D9E75')}Done${sw('#EF9F27')}In progress${sw('#E24B4A')}Late / demolishing${sw('#9333ea')}Being removed${sw('#d6d3cc')}Not started (faint) · soil and demolished lining disappear when done</div></div>
+ <div><table class="rt m4mx" style="font-size:12px"><tr><th style="text-align:left">Work item</th><th>Plan dates</th><th>Actual vs plan</th><th>Plan</th><th>Status</th></tr>${rows}<tr style="font-weight:700;background:#f1f5f9"><td style="text-align:left">Whole pit</td><td></td><td>${all?m4Bar(Math.round(all.a),Math.round(all.p)):''}</td><td>${all?Math.round(all.p):0}%</td><td>${all?st(all):''}</td></tr></table>
+ <div class="m4ps" style="margin-top:4px">Bar = actual · mark = plan at the report date · % weighted by planned duration</div>${gate}</div></div>`}
 /* ---- viewer: one WebGL renderer kept for the whole session, moved into the page on each render ---- */
-function m4Mount(){const host=$('#m4v');if(!host)return;m4Load().then(()=>{const h=$('#m4v');if(!h)return;const msg=$('#m4msg');
-  if(M4.err||!M4.model){if(msg)msg.textContent='3D model could not be loaded: '+(M4.err||'unknown error');return}if(msg)msg.remove();
-  if(!M4.ren){const T=THREE,r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(2,devicePixelRatio||1));r.localClippingEnabled=true;
+/* scene + on-screen renderer, created once; also used by the PDF export */
+function m4Init(){if(!M4.ren){const T=THREE,r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(2,devicePixelRatio||1));r.localClippingEnabled=true;
    const sc=new T.Scene();sc.background=new T.Color(0xeef2f6);const cam=new T.PerspectiveCamera(38,1,.1,300);cam.position.set(10,7,14);const ctl=new T.OrbitControls(cam,r.domElement);ctl.target.set(0,-.6,2.8);ctl.enableDamping=true;
    sc.add(new T.HemisphereLight(0xffffff,0x80868f,.85));const l1=new T.DirectionalLight(0xffffff,.7);l1.position.set(8,12,10);sc.add(l1);const l2=new T.DirectionalLight(0xffffff,.25);l2.position.set(-8,-4,-6);sc.add(l2);
    const gr=new T.GridHelper(30,30,0xc7cdd6,0xdde2e8);gr.position.y=-6;sc.add(gr);Object.assign(M4,{ren:r,sc,cam,ctl,ray:new T.Raycaster(),mv:new T.Vector2()});
@@ -659,7 +676,10 @@ function m4Mount(){const host=$('#m4v');if(!host)return;m4Load().then(()=>{const
     tip.innerHTML=`<b>${esc(me.n)}</b> · ${esc(me.ph||'')}`+(cs?'<br>'+cs.ts.map(([i,ro])=>`${ro==='r'?'Removal: ':''}${esc(S.R[i].name.split(' / ')[0].slice(0,60))} – ${V.m4m=='plan'?'plan':'actual'} ${m4Val(X,i)}%`).join('<br>'):'')});
    r.domElement.addEventListener('pointerleave',()=>{const t=$('#m4tip');if(t)t.style.display='none'});
    let down=null;r.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
-   r.domElement.addEventListener('click',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const[h]=hit(e);V.m4k=h?h.object.userData.k:null;m4Refresh();m4Show()})}
+   r.domElement.addEventListener('click',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const[h]=hit(e);V.m4k=h?h.object.userData.k:null;m4Refresh();m4Show()})}}
+function m4Mount(){const host=$('#m4v');if(!host)return;m4Load().then(()=>{const h=$('#m4v');if(!h)return;const msg=$('#m4msg');
+  if(M4.err||!M4.model){if(msg)msg.textContent='3D model could not be loaded: '+(M4.err||'unknown error');return}if(msg)msg.remove();
+  m4Init();
   h.appendChild(M4.ren.domElement);const W=h.clientWidth,H=h.clientHeight;M4.ren.setSize(W,H);M4.cam.aspect=W/H;M4.cam.updateProjectionMatrix();
   if(M4.lot!==V.m4l||!M4.root)m4Build();m4Refresh();
   if(!M4.loop){M4.loop=1;const f=()=>{if(!document.body.contains(M4.ren.domElement)){M4.loop=0;return}M4.ctl.update();M4.ren.render(M4.sc,M4.cam);requestAnimationFrame(f)};requestAnimationFrame(f)}})}
@@ -1157,7 +1177,7 @@ async function makePdf(o){stat('Creating PDF…');await Promise.all(PDFLIB.map((
   if(extra)await page(wrap(hdr()+`<div style="margin-left:${tw}px;height:40px;overflow:hidden;width:${GM.W}px">${gsv}</div>`+RES(),++pn,TOT),'auto','a3');
   V.dw=dw0;gantt(c,true)}
   if(o.b||o.c){const cc=compute(),hd=`<h2 style="margin:0 0 6px">PROGRESS REPORT – ${esc(S.info.name)} (${fd(S.info.status)})</h2>`,B=o.b?reportBlocks(cc):[];
-  if(o.c)B.push(`<h3>PILING – PILE PRESSING BY LOT</h3>`+pileHTML(1).replace(/<button.*?<\/button>/g,''));
+  if(o.c&&!isM4())B.push(`<h3>PILING – PILE PRESSING BY LOT</h3>`+pileHTML(1).replace(/<button.*?<\/button>/g,''));
   /* ghép các khối liền nhau cho đầy trang A4 dọc */
   const CAP=Math.floor(RPW*(841.89-30)/(595.28-30))-20,H=h=>{box.style.width=RPW+'px';box.innerHTML='<div class="rpg">'+h+'</div>';return box.scrollHeight};let cur='';
   for(const b of B){if(cur&&H(hd+cur+b)>CAP){await page('<div class="rpg">'+hd+cur+'</div>',RPW,'a4p');cur=b}else cur+=b}
@@ -1166,7 +1186,11 @@ async function makePdf(o){stat('Creating PDF…');await Promise.all(PDFLIB.map((
    const fl=hPdfFloors(X,a);for(let q=0;q<fl.length;){const two=fl[q].k=='apt'&&fl[q+1]&&fl[q+1].k=='apt',gr=fl.slice(q,q+(two?2:1));q+=gr.length;const ims=[];for(const f of gr)ims.push(await hPlanImg(X,f.id,a.k));
     await page('<div class="rpg pfp" style="width:1400px">'+hd+hActHead(X,a,'floor plan'+(two?'s':''))+'<div style="display:grid;grid-template-columns:repeat('+gr.length+',minmax(0,1fr));gap:16px;align-items:start">'+ims.map(x=>'<div>'+x+'</div>').join('')+'</div>'+HLEG+'</div>',1430)}}}}
  if(o.c){const strip=s=>s.replace(/<button.*?<\/button>/g,'').replace(/<div class="row"><b>Task.*?<\/div>/,'');
-  if(isH()){const X=hCtx();if(X)for(const a of S.hr.acts||[]){const ls=S.R.filter(r=>r.hk==a.k&&r.hf);if(o.d&&!ls.some(r=>((S.done||{})['t'+r.id]||[]).length))continue;await page('<h3>'+esc(a.n)+'</h3>'+hElev(X,a.k,0),1100)}}
+  if(isM4()){const L=m4Lots(),sv=V.m4m;V.m4m='act';try{const X=m4Ctx();if(X.c&&!X.c.err.length){const sel=L.filter(l=>{if(!o.d)return true;const g=m4Agg(X,m4Rows(l));return g&&g.a>0}),im=await m4Snap(sel),rd=S.info.status||S.info.start,
+    H=`<h2 style="margin:0 0 6px">PROGRESS REPORT – ${esc(S.info.name)} (${fd(rd)})</h2><h3 style="margin:6px 0">A4. PITS – 3D PROGRESS (actual at the report date)</h3>`;
+   await page('<div class="rpg" style="width:1400px">'+H+'<div class="m4ln" style="display:block;background:#f8fafc">'+m4Line(X)+'</div>'+m4Mx(X).replace(/ · click a pit to open it/,'')+'</div>',1430);
+   for(const l of sel)await page('<div class="rpg" style="width:1400px">'+H+m4PdfPit(X,l,im[l])+'</div>',1430)}}finally{V.m4m=sv}}
+  else if(isH()){const X=hCtx();if(X)for(const a of S.hr.acts||[]){const ls=S.R.filter(r=>r.hk==a.k&&r.hf);if(o.d&&!ls.some(r=>((S.done||{})['t'+r.id]||[]).length))continue;await page('<h3>'+esc(a.n)+'</h3>'+hElev(X,a.k,0),1100)}}
   else if(S.plan==='p3'){D.W.forEach((n,i)=>{});for(let i=0;i<D.W.length;i++){if(o.d&&!(S.done[i]||[]).length)continue;V.pw=i;await page(`<h3>${i+1}. ${esc(D.W[i])}</h3>`+strip(planHTML()),900)}}
   else if(isG()&&S.W){for(let i=0;i<S.W.length;i++){const k='w'+i;if(o.d&&!(S.done[k]||[]).length)continue;const us=gU(),dd=new Set(S.done[k]||[]),zs='Total: '+us.filter(u=>dd.has(u.id)).length+'/'+us.length;await planPage((i+1)+'. '+S.W[i],zs,k)}}
   else if(isG())S.R.forEach(()=>{}),await(async()=>{for(const r of S.R){if(r.sum)continue;const k='t'+r.id;if(o.d&&!(S.done[k]||[]).length)continue;const n=gU().length,dn=(S.done[k]||[]).length;await planPage(`${r.id}. ${r.name} – ${dn}/${n}`,'',k)}})();
@@ -1174,7 +1198,7 @@ async function makePdf(o){stat('Creating PDF…');await Promise.all(PDFLIB.map((
  box.remove();if(doc.getNumberOfPages()>1)doc.deletePage(1);const blob=doc.output('blob'),fn=(S.info.name||'bao-cao').replace(/[^\w\-]+/g,'_')+'.pdf';
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;a.click();stat('PDF created')}
 function pdfDlg(){const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:99';
- m.innerHTML='<div style="background:var(--bg);color:var(--fg);padding:16px;border-radius:8px;max-width:420px"><b>Export PDF – choose content</b><label><input type="checkbox" id="oa" checked> Print schedule and resource charts (A3, columns as currently shown)</label><label><input type="checkbox" id="ob" checked> Print Report tab (A4)</label>'+(hasBoq()&&boqMoney()?'<label style="margin-left:18px"><input type="checkbox" id="obq"'+(bqRepOn()?' checked':'')+'> Include value by BOQ</label>':'')+'<label><input type="checkbox" id="oc" checked> Print all task layouts and piling</label><label style="margin-left:18px"><input type="checkbox" id="od"> Only print layouts with completed work</label>'+(isH()?'<label><input type="checkbox" id="oe"> Print all activities (elevation &amp; 3D)</label>':'')+'<button id="go">Export PDF</button> <button id="no">Cancel</button></div>';document.body.appendChild(m);
+ m.innerHTML='<div style="background:var(--bg);color:var(--fg);padding:16px;border-radius:8px;max-width:420px"><b>Export PDF – choose content</b><label><input type="checkbox" id="oa" checked> Print schedule and resource charts (A3, columns as currently shown)</label><label><input type="checkbox" id="ob" checked> Print Report tab (A4)</label>'+(hasBoq()&&boqMoney()?'<label style="margin-left:18px"><input type="checkbox" id="obq"'+(bqRepOn()?' checked':'')+'> Include value by BOQ</label>':'')+'<label><input type="checkbox" id="oc" checked> '+(isM4()?'Print 3D of every pit with work items and %':'Print all task layouts and piling')+'</label><label style="margin-left:18px"><input type="checkbox" id="od"> Only print layouts with completed work</label>'+(isH()?'<label><input type="checkbox" id="oe"> Print all activities (elevation &amp; 3D)</label>':'')+'<button id="go">Export PDF</button> <button id="no">Cancel</button></div>';document.body.appendChild(m);
  $('#no').onclick=()=>m.remove();$('#go').onclick=async()=>{BQPDF=$('#obq')?$('#obq').checked:null;const o={a:$('#oa').checked,b:$('#ob').checked,c:$('#oc').checked,d:$('#od').checked,e:!!($('#oe')&&$('#oe').checked)};m.remove();try{await makePdf(o)}catch(e){stat('PDF error: '+e.message);document.querySelectorAll('body>div[style*="-99999px"]').forEach(x=>x.remove())}}}
 
 async function boot(){try{
