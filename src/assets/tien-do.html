@@ -123,7 +123,7 @@ body.mvlock{overflow:hidden}
 .m4mx td,.m4mx th{text-align:center}.m4mx th{white-space:normal;min-width:70px;line-height:1.25}.m4mx .m4xp{font-weight:600;cursor:pointer;text-align:left}.m4mx .m4xp.on{background:#dbeafe;color:#0f172a}.m4x0{color:#cbd5e1}
 @media(max-width:760px){.m4t .m4gc,.m4t .m4el,.m4t .m4by,.m4t .m4sd,.m4ln{display:none}.m4tw{max-height:70vh}.m4t .m4nm{min-width:150px}}
 body.mv .m4b2,body.mv .m4cs,body.mv #m4sp{display:none}@media(max-width:760px){.m4g{grid-template-columns:1fr}.m4v{height:52vh;min-height:300px}.m4s{max-height:260px}.m4lg{display:none}}
-</style><style id="hc"></style><style>#rp svg,#lp svg{display:block}</style></head><body>
+.lysw{gap:6px;margin:0 0 6px;align-items:center}</style><style id="hc"></style><style>#rp svg,#lp svg{display:block}</style></head><body>
 <div class="top" id="row1"><select id="pj" title="Project"></select>
 <details class="mn mgr" id="mmn"><summary title="Project menu">⋯</summary><div class="mpp"><button id="pn_">＋ Add project</button><button id="pr_">Rename project</button><button id="pd_">Delete project</button><button id="pset">Project settings…</button><hr><button id="ex">Export JSON</button><button id="ix">Import JSON (as new project)</button><button id="iu">Import field update (merge)</button><button id="il">Load update file (links / layout, keeps progress)</button><button id="ibq">Import BOQ (value tracking)</button><hr><button id="rv_">Restore previous version…</button><button id="rs">Restore original data</button><button id="up" style="display:none">Share project</button></div></details>
 <details class="mn fldonly" id="fmn"><summary title="More">⋯</summary><div class="mpp"><button id="ix2">Receive project (JSON file)</button></div></details>
@@ -527,7 +527,8 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
    Model file (public/m4d/*.json): mats, meta{key:{n,ph,ty}}, variants{v:[keys]}, comps{key:[features]}.
    Activity → model: R[i].lot (which pit) + R[i].m4 = [[component key, "b" progress | "r" removal], ...].
    Component types: fixed · build (hidden until started) · demo (existing, disappears) · exc (soil, shrinks then disappears) · temp (installed then removed) · grout (soil changes colour). */
-const isM4=()=>!!(S&&S.m4d&&S.m4d.src);
+/* project with both a floor-plan layout (S.hr) and a 4D model (S.m4d): Layout shows one of them, switched by V.lay ('h' plan / 'm' 4D) */
+const hasM4=()=>!!(S&&S.m4d&&S.m4d.src),isHyb=()=>hasM4()&&!!(S.hr&&S.hr.floors),isM4=()=>hasM4()&&(!isHyb()||V.lay==='m');
 const M4={};
 const m4Num=s=>{const[a,b,c]=String(s).split('-');return Math.round(Date.UTC(+a,+b-1,+c)/864e5)};
 const M4SP=[[700,'Very slow'],[350,'Slow'],[180,'Normal'],[80,'Fast'],[35,'Very fast']];
@@ -702,6 +703,7 @@ document.addEventListener('change',e=>{if(!isM4()||V.tab!=2)return;const t=e.tar
  if(t.dataset&&(t.dataset.m4a!=null||t.dataset.m4q!=null)){m4Set(t);return}
  if(t.id==='m4l'){m4Stop();V.m4l=t.value;V.m4k=null;render()}else if(t.id==='m4dt'&&t.value){V.m4d=m4Num(t.value);m4Refresh()}else if(t.id==='m4sp'){V.m4sp=+t.value;if(M4.play){clearInterval(M4.play);M4.play=0;m4Play()}}});
 document.addEventListener('input',e=>{const t=e.target;if(!isM4()||V.tab!=2||t.type!=='range'||t.dataset.m4a==null)return;const n=t.parentNode.querySelector('input[type=number]');if(n)n.value=t.value});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-lay]');if(!t||!isHyb())return;if(M4.play)m4Stop();V.lay=t.dataset.lay;render()});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-m4ed]');if(!t||!isM4()||!canWriteFull())return;V.m4ed=!V.m4ed;render()});
 addEventListener('resize',()=>{const h=$('#m4v');if(M4.ren&&h&&h.contains(M4.ren.domElement)){M4.ren.setSize(h.clientWidth,h.clientHeight);M4.cam.aspect=h.clientWidth/h.clientHeight;M4.cam.updateProjectionMatrix()}});
 const isH=()=>!!(S&&S.hr&&S.hr.floors);
@@ -1087,6 +1089,7 @@ function gplan(key,live){const P=S.plan,d=new Set(S.done[key]||[]),dz=window.inn
  (P.lb||[]).forEach(q=>o+=shp(q));
  if(live&&V.pts&&V.pts.length)o+=`<polyline points="${V.pts.join(' ')}" fill="none" stroke="#dc2626" stroke-width="1.5"/>`;return o+'</svg>'}
 function locT(i){const r=S.R[i];if(!r||r.sum||r.mile)return null;
+ if(isHyb()&&r.m4&&r.m4.length&&r.lot)return{m4:1,L:[r.lot],k:r.m4[0][0]};
  if(isM4())return r.m4&&r.m4.length&&r.lot?{m4:1,L:[r.lot],k:r.m4[0][0]}:null;
  if(isH()){if(r.hf!=null&&r.hk)return{h:1,v:'plan',f:r.hf,k:r.hk};if(r.hl&&r.hl.length)return{h:1,v:'wide'};if(r.hk)return{h:1,v:'elev',k:r.hk};return null}
  if(!isG()||!S.plan.rows||!S.plan.rows.length)return null;let key;if(S.W){if(r.wt==null||!S.W[r.wt])return null;key=+r.wt}else key=i;
@@ -1096,8 +1099,8 @@ function locT(i){const r=S.R[i];if(!r||r.sum||r.mile)return null;
  return{key,L,z}}
 function goLoc(i){const T=locT(i);if(!T)return;let c=null;try{c=compute()}catch(e){}const r=S.R[i],lab=(T.L&&T.L.length?T.L.join(', ')+' · ':T.z!=null?'Zone '+T.z+' · ':'')+r.name.split(' / ')[0]+(c?' · '+Math.round(c.pc[i]*100)+'%'+(()=>{try{return' · Plan '+Math.round(mvInfo(c).pl(i)*100)+'%'}catch(e){return''}})():'');
  V.back={tab:V.tab,y:window.scrollY,sc:[...document.querySelectorAll('#v .pl,#lp,#rp,.mvw')].map(e=>e.scrollTop)};
- if(T.m4){V.m4l=T.L[0];V.m4k=T.k;V.m4m='act';V.foc={i,lab};V.tab=2;render();window.scrollTo(0,0);return}
- if(T.h){V.hv=T.v;if(T.f!=null)V.hfl=T.f;if(T.k)V.hk=T.k;V.hzm=1;V.foc={i,h:1,lab};V.tab=2;render();window.scrollTo(0,0);return}
+ if(T.m4){if(isHyb())V.lay='m';V.m4l=T.L[0];V.m4k=T.k;V.m4m='act';V.foc={i,lab};V.tab=2;render();window.scrollTo(0,0);return}
+ if(T.h){if(isHyb())V.lay='h';V.hv=T.v;if(T.f!=null)V.hfl=T.f;if(T.k)V.hk=T.k;V.hzm=1;V.foc={i,h:1,lab};V.tab=2;render();window.scrollTo(0,0);return}
  if(S.W)V.gw=T.key;else V.gs=T.key;V.foc={i,L:T.L,z:T.z,lab,fit:1};V.tab=2;render();window.scrollTo(0,0)}
 function fzBar(){return V.foc?`<div class="row fzb"><button data-fzb="1">← Back</button><span>${esc(V.foc.lab||'')}</span></div>`:''}
 function fzFit(){const f=V.foc;if(!f||!f.fit)return;f.fit=0;const w=document.getElementById('gwrap'),P=S.plan;if(!w||!P)return;const us=gU().filter(u=>(f.L&&f.L.length&&f.L.includes(u.b))||(f.z!=null&&u.z==f.z));if(!us.length)return;
@@ -1345,7 +1348,7 @@ function render0(){rdAuto();if(V.tab!=2)V.foc=null;if((FIELD||ROLE==='member')&&
   const l=$('#lp'),r=$('#rp'),lt=$('#lt'),rt=$('#rt'),dd=l.scrollHeight-r.scrollHeight;if(dd>0)$('#sp').style.height=dd+'px';layoutSplit();l.scrollTop=r.scrollTop=sl;r.scrollLeft=sx;l.scrollLeft=sxl;lt.scrollLeft=sxl;rt.scrollLeft=sx;l.onscroll=()=>{r.scrollTop=l.scrollTop;lt.scrollLeft=l.scrollLeft};l.onwheel=e=>{if(!e.deltaY||e.shiftKey)return;r.scrollTop+=e.deltaMode==1?e.deltaY*24:e.deltaY;e.preventDefault()};r.onscroll=()=>{l.scrollTop=r.scrollTop;rt.scrollLeft=r.scrollLeft};lt.onscroll=()=>{l.scrollLeft=lt.scrollLeft};rt.onscroll=()=>{r.scrollLeft=rt.scrollLeft}}
  else if(V.tab==2){v.innerHTML=planHTML();if(isM4())m4Mount();if(isH()&&V.hv=='3d')h3dInit();if(V.foc&&V.foc.fit)setTimeout(fzFit,0)}else if(V.tab==5)v.innerHTML=recoverHTML(c);else if(V.tab==6)v.innerHTML=boqHTML(c);else if(V.tab==4)v.innerHTML='<div class="pl"><div class="rpw">'+(c.err.length?'':reportHTML(c))+'</div></div>';else v.innerHTML=pileHTML()}
 /* ---- mặt bằng / cọc ---- */
-function planHTML(){if(isM4())return m4HTML();if(isH())return hrHTML();if(isG())return gHTML();if(!S.plan)return'<div class="pl"><p>This project has no layout yet.</p><button data-mk="1">Create new layout (draw unit rows, with background image)</button></div>';if(0)return'<div class="pl">No layout for this project yet.</div>';const w=V.pw||0,d=new Set(S.done[w]||[]);let o=`<div class="pl"><div class="row"><button data-cv="1">Switch to an editable layout (keeps ticked units)</button></div><div class="row"><b>Task:</b><select id="sw">${D.W.map((n,i)=>`<option value="${i}"${i==w?' selected':''}>${i+1}. ${esc(n)}</option>`).join('')}</select><b>${[0,1,2].map(z=>`Zone ${z+1}: ${zc(w,z)}/${ZT[z]}`).join(' · ')}</b></div><svg class="pg" viewBox="0 0 ${58*CW} ${33*RH2}" style="width:100%;max-height:68vh">`;
+function planHTML(){const sw=isHyb()?`<div class="row lysw"><b>Layout</b><span class="m4seg"><button data-lay="h" class="${V.lay!=='m'?'on':''}">${esc(S.hr.lbl||'Floor plan')}</button><button data-lay="m" class="${V.lay==='m'?'on':''}">${esc(S.m4d.lbl||'4D model')}</button></span></div>`:'';if(isM4())return sw+m4HTML();if(isH())return sw+hrHTML();if(isG())return gHTML();if(!S.plan)return'<div class="pl"><p>This project has no layout yet.</p><button data-mk="1">Create new layout (draw unit rows, with background image)</button></div>';if(0)return'<div class="pl">No layout for this project yet.</div>';const w=V.pw||0,d=new Set(S.done[w]||[]);let o=`<div class="pl"><div class="row"><button data-cv="1">Switch to an editable layout (keeps ticked units)</button></div><div class="row"><b>Task:</b><select id="sw">${D.W.map((n,i)=>`<option value="${i}"${i==w?' selected':''}>${i+1}. ${esc(n)}</option>`).join('')}</select><b>${[0,1,2].map(z=>`Zone ${z+1}: ${zc(w,z)}/${ZT[z]}`).join(' · ')}</b></div><svg class="pg" viewBox="0 0 ${58*CW} ${33*RH2}" style="width:100%;max-height:68vh">`;
  LK.forEach(([lk])=>{const us=U.filter(u=>u.lk==lk),x1=Math.min(...us.map(u=>u.c1))*CW-6,y1=Math.min(...us.map(u=>u.r1))*RH2-16,x2=Math.max(...us.map(u=>u.c2+1))*CW+6,y2=Math.max(...us.map(u=>u.r2+1))*RH2+6;o+=`<rect class="lk" x="${x1}" y="${y1}" width="${x2-x1}" height="${y2-y1}"/>`});
  U.forEach((u,i)=>{const x=u.c1*CW,y=u.r1*RH2,ww=(u.c2-u.c1+1)*CW,h=(u.r2-u.r1+1)*RH2;o+=`<g data-i="${i}"><rect class="u${d.has(i)?' on':''}" x="${x}" y="${y}" width="${ww}" height="${h}"/><text x="${x+ww/2}" y="${y+h/2}">${u.k}</text></g>`});
  return o+'</svg><p style="color:var(--mut)">Tap a unit to mark it done; % and unit counts flow to the schedule table. (Package 3 – 168 units)</p></div>'}
