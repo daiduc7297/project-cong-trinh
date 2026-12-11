@@ -1,0 +1,163 @@
+{
+ "id": "daily-30d-2026-12-11-b4",
+ "projectName": [
+  "Package 4",
+  "Bonita 4"
+ ],
+ "note": "daily labour+weather 2026-11-11..2026-12-09 (29 days)",
+ "ops": [
+  {
+   "op": "merge",
+   "path": [
+    "daily"
+   ],
+   "value": {
+    "20768": {
+     "w": 34,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 11-11-2026.pdf"
+    },
+    "20769": {
+     "w": 28,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 12-11-2026.pdf"
+    },
+    "20770": {
+     "w": 28,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 13-11-2026.pdf"
+    },
+    "20771": {
+     "w": 18,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 14-11-2026.pdf"
+    },
+    "20772": {
+     "w": 18,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 15-11-2026.pdf"
+    },
+    "20773": {
+     "w": 16,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 16-11-2026.pdf"
+    },
+    "20774": {
+     "w": 11,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 17-11-2026.pdf"
+    },
+    "20775": {
+     "w": 9,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 18-11-2026.pdf"
+    },
+    "20776": {
+     "w": 9,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 19-11-2026.pdf"
+    },
+    "20777": {
+     "w": 12,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 20-11-2026.pdf"
+    },
+    "20778": {
+     "w": 12,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 21-11-2026.pdf"
+    },
+    "20779": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 22-11-2026.pdf"
+    },
+    "20780": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 23-11-2026.pdf"
+    },
+    "20781": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 24-11-2026.pdf"
+    },
+    "20782": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 25-11-2026.pdf"
+    },
+    "20783": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 26-11-2026.pdf"
+    },
+    "20784": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 27-11-2026.pdf"
+    },
+    "20785": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 28-11-2026.pdf"
+    },
+    "20786": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 29-11-2026.pdf"
+    },
+    "20787": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 30-11-2026.pdf"
+    },
+    "20788": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 01-12-2026.pdf"
+    },
+    "20789": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 02-12-2026.pdf"
+    },
+    "20790": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 03-12-2026.pdf"
+    },
+    "20791": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 04-12-2026.pdf"
+    },
+    "20792": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 05-12-2026.pdf"
+    },
+    "20793": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 06-12-2026.pdf"
+    },
+    "20794": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 07-12-2026.pdf"
+    },
+    "20795": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 08-12-2026.pdf"
+    },
+    "20796": {
+     "w": 10,
+     "wx": 0,
+     "n": "BONITA4-BÁO CÁO NGÀY 09-12-2026.pdf"
+    }
+   }
+  }
+ ]
+}
