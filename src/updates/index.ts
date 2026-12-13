@@ -9,6 +9,9 @@ import dDaily30d20261212est from "./daily-30d-2026-12-12-est.json";
 import dDaily30d20261211b3 from "./daily-30d-2026-12-11-b3.json";
 import dDaily30d20261211b4 from "./daily-30d-2026-12-11-b4.json";
 import dDaily30d20261211est from "./daily-30d-2026-12-11-est.json";
+import dDaily30d20261213b3 from "./daily-30d-2026-12-13-b3.json";
+import dDaily30d20261213b4 from "./daily-30d-2026-12-13-b4.json";
+import dDaily30d20261213est from "./daily-30d-2026-12-13-est.json";
 import type { ProjectUpdate } from "@/lib/updates";
 import u20261118lc11 from "./2026-11-18-lc11-labour-bell.json";
 import u20261118lc11b from "./2026-11-18-lc11-labour-bell-2.json";
@@ -169,4 +172,7 @@ export const UPDATES: ProjectUpdate[] = [
   dDaily30d20261212b3 as ProjectUpdate,
   dDaily30d20261212b4 as ProjectUpdate,
   dDaily30d20261212est as ProjectUpdate,
+  dDaily30d20261213b3 as ProjectUpdate,
+  dDaily30d20261213b4 as ProjectUpdate,
+  dDaily30d20261213est as ProjectUpdate,
 ];
