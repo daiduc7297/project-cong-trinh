@@ -6,7 +6,7 @@
 import type { Db } from "mongodb";
 import { LOCK_MS, type ProjectDoc } from "@/lib/access";
 import { UPDATES } from "@/updates";
-import { backupBefore } from "@/lib/backup";
+import { backupBefore, stampPid } from "@/lib/backup";
 
 type Json = Record<string, unknown>;
 
@@ -60,6 +60,8 @@ export type ProjectUpdate = {
   note?: string;
   /** only apply if the project is still at this rev (no edits since the update was prepared) */
   expectRev?: number;
+  /** add a new project; an existing project (same id or same name) is never touched */
+  create?: { id: string; name: string; json: Json };
   ops: UpdateOp[];
 };
 
@@ -103,12 +105,31 @@ async function run(db: Db) {
   }
 }
 
+async function createOne(db: Db, c: NonNullable<ProjectUpdate["create"]>): Promise<Json> {
+  const col = db.collection<ProjectDoc>("projects");
+  const same = await col.findOne({ $or: [{ _id: c.id }, { name: c.name }] }, { projection: { name: 1 } });
+  if (same) return { status: "error", error: `project already exists: ${same._id} (${same.name}) – not changed` };
+  await col.insertOne({
+    _id: c.id,
+    name: c.name,
+    json: stampPid(c.json, c.id),
+    rev: 1,
+    lockedBy: null,
+    lockedByName: null,
+    lockedAt: null,
+    updatedAt: Date.now(),
+  });
+  return { status: "applied", projectId: c.id, projectName: c.name, rev: 1, stats: ["created"] };
+}
+
 async function applyOne(db: Db, u: ProjectUpdate): Promise<Json> {
+  if (u.create) return createOne(db, u.create);
   const col = db.collection<ProjectDoc>("projects");
   let doc: ProjectDoc | null = null;
   if (u.projectId) doc = await col.findOne({ _id: u.projectId });
   else if (u.projectName) {
-    const all = (await col.find({}, { projection: { name: 1, "json.info.name": 1 } }).toArray()).map((p) => ({
+    // json.info.alt = a trial / alternative copy of another project: never picked by name (use projectId)
+    const all = (await col.find({ "json.info.alt": { $ne: true } }, { projection: { name: 1, "json.info.name": 1 } }).toArray()).map((p) => ({
       _id: p._id,
       name: `${p.name || ""} | ${String(((p.json as Json)?.info as Json)?.name || "")}`,
     }));
