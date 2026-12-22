@@ -180,6 +180,15 @@ tách tiến độ hợp đồng riêng (BL1 = tiến độ chốt với CĐT, c
 - Thẻ công tác trên điện thoại (Schedule): `Forecast` luôn một dòng riêng, `Layout ›` ở góc dưới bên phải.
 - Hiển thị: chip `Forecast` trên Schedule, mục FORECAST trong Report (+PDF) gồm bảng theo đầu mục và bảng **FORECAST BY LOT / AREA**, ô "Lots / areas forecast late"; trên điện thoại có thẻ "Lots late" và danh sách "By lot / area"; dự án cao tầng có thêm biểu đồ Line of balance.
 
+## Báo cáo rút gọn PDF (22/12/2026)
+
+- Export ▾ → **Export summary report (PDF)**: báo cáo ngắn cho hiện trường, A4 ngang, song ngữ, theo mẫu của người dùng. Hàm `makeSum(o)` và nhóm `su…` trong tien-do.html, dùng chung mọi dự án. Báo cáo đầy đủ (`makePdf`) giữ nguyên.
+- Trang 1: 4 ô số liệu, đường S, công nhân 4 tuần đủ gần nhất, công tác chính. Trang 2: tình trạng lô, câu bù tiến độ, 5 việc chậm nhất, việc cần xong trong 2 tuần. Trang 3 (nếu có BOQ, được xem giá và bật ô chọn): giá trị theo BOQ. Các trang sau: mặt bằng từng công tác (4 hình/trang).
+- **Trang riêng theo loại dự án** (22/12/2026, chọn theo dữ liệu, không theo tên): **cao tầng** (`suTower`: `hr` có tầng `k:'apt'`) → mặt cắt tòa nhà + 3D + mốc chính (`suSection`, `h3dImg`, `suMiles`), biểu đồ các công tác lên tầng (`suLob`), tiến độ tổng (`suMaster`), mặt bằng tầng đang làm hoặc chậm (`suFloors`, tối đa 16, chậm nhất trước). **4D** (`m4d`) → ảnh 3D từng hố/bể (`suPits`, có sơ đồ tuyến khi `lotInfo` có Km), tiến độ tổng, mốc chính. Có `hr` không phải tòa nhà → mặt bằng khu vực đang làm. Bảng tầng × công tác chỉ in khi có từ 3 công tác và đủ dày.
+- `suModel` gom số liệu, cùng cách tính với tab Report (`rptData`, `fcBehind`, `paceFC`, `rcSolve`, `boqCalc`). % từng lô ở báo cáo này **không tính ép cọc** (bảng A2 có tính). Công tác liền nhau có số liệu giống hệt ở mọi lô được gộp một dòng (`suMerge`).
+- `info.cf` (tùy chọn): ngày hoàn thành theo hợp đồng, nhập ở Project settings → Contract finish; chỉ để hiện trên báo cáo này.
+- Chưa có: sản lượng CĐT xác nhận, tiền đã nhận, đợt thanh toán (mẫu của người dùng có, tool chưa có dữ liệu; chờ quyết định).
+
 ## Việc có thể cân nhắc sau
 
 - Nhắc việc (quên nhập công nhân trong ngày, cảnh báo trễ).
