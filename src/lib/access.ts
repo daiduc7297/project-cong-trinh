@@ -76,7 +76,7 @@ export function asProjectJson(json: unknown): Record<string, unknown> {
   return {};
 }
 
-/** Member chỉ được ghi tick mặt bằng (`done`), ngày xong (`dd`), % từng phòng kỹ thuật (`hp`) và bảng ép cọc (`piles`) và số cọc lũy kế từng lô (`pl[].d`); không đụng Gantt. */
+/** Member chỉ được ghi tick mặt bằng (`done`), ngày xong (`dd`), % từng phòng kỹ thuật (`hp`), các bước chu trình tầng (`cyc`) và bảng ép cọc (`piles`) và số cọc lũy kế từng lô (`pl[].d`); không đụng Gantt. */
 export function mergeMemberJson(current: unknown, incoming: unknown) {
   const cur = asProjectJson(current);
   const inc = asProjectJson(incoming);
@@ -85,6 +85,7 @@ export function mergeMemberJson(current: unknown, incoming: unknown) {
     done: inc.done ?? cur.done,
     dd: inc.dd ?? cur.dd,
     hp: inc.hp ?? cur.hp,
+    cyc: inc.cyc ?? cur.cyc,
     piles: inc.piles ?? cur.piles,
     pl: mergeLotCumulative(cur.pl, inc.pl),
   };

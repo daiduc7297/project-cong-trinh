@@ -1,0 +1,77 @@
+{
+ "id": "2026-12-23-ct2-floor-cycle",
+ "projectId": "pmxd1i6ux",
+ "note": "CT-02: 3D floor cycle (rebar, aluminium formwork, concrete) settings for L2-L30; no schedule or progress data changed",
+ "ops": [
+  {
+   "op": "set",
+   "path": [
+    "hr",
+    "cy"
+   ],
+   "value": {
+    "k": "KC",
+    "src": "/hr/ct2/cycle.json",
+    "floors": [
+     "L2",
+     "L3",
+     "L4",
+     "L5",
+     "L6",
+     "L7",
+     "L8",
+     "L9",
+     "L10",
+     "L11",
+     "L12",
+     "L13",
+     "L14",
+     "L15",
+     "L16",
+     "L17",
+     "L18",
+     "L19",
+     "L20",
+     "L21",
+     "L22",
+     "L23",
+     "L24",
+     "L25",
+     "L26",
+     "L27",
+     "L28",
+     "L29",
+     "L30"
+    ],
+    "prop": 2,
+    "pour": 5,
+    "steps": [
+     [
+      "wr",
+      "Wall rebar / Cốt thép vách, lõi"
+     ],
+     [
+      "wf",
+      "Wall formwork / Ván khuôn vách"
+     ],
+     [
+      "sf",
+      "Slab formwork & props / Ván khuôn sàn, cây chống"
+     ],
+     [
+      "sr",
+      "Slab rebar / Cốt thép sàn"
+     ],
+     [
+      "pour",
+      "Concrete walls + slab / Đổ bê tông vách + sàn"
+     ],
+     [
+      "strip",
+      "Strip formwork / Tháo ván khuôn"
+     ]
+    ]
+   }
+  }
+ ]
+}
