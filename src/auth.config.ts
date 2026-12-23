@@ -50,17 +50,17 @@ export const authConfig = {
   providers: [],
   callbacks: {
     jwt({ token, user }) {
+      // Đã bỏ "Quick access" (23/12/2026): phiên cũ vào bằng lối này bị huỷ, phải đăng nhập lại bằng tài khoản.
+      if (token.quickLogin) return null;
       if (user) {
         token.id = user.id;
         token.isAdmin = !!(user as { isAdmin?: boolean }).isAdmin;
-        token.quickLogin = !!(user as { quickLogin?: boolean }).quickLogin;
       }
       return token;
     },
     session({ session, token }) {
       session.user.id = String(token.id || "");
       session.user.isAdmin = !!token.isAdmin;
-      session.user.quickLogin = !!token.quickLogin;
       return session;
     },
   },

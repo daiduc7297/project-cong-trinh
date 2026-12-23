@@ -12,7 +12,6 @@ export async function requireUser() {
       email: session.user.email || "",
       name: session.user.name || "",
       isAdmin: !!session.user.isAdmin,
-      quickLogin: !!session.user.quickLogin,
     },
   };
 }

@@ -9,7 +9,6 @@ type UserRow = {
   email: string;
   name: string;
   isAdmin: boolean;
-  hasPin?: boolean;
   access: Access[];
 };
 type Project = { id: string; name: string };
@@ -38,7 +37,6 @@ export default function AdminClient() {
   const [err, setErr] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [pin, setPin] = useState("");
   const [name, setName] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [access, setAccess] = useState<Record<string, Role | "">>({});
@@ -67,12 +65,8 @@ export default function AdminClient() {
   async function createUser(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
-    if (!email.trim() && !pin.trim()) {
-      setErr("Email + password or PIN required");
-      return;
-    }
-    if (pin.trim() && !name.trim()) {
-      setErr("Quick-access members need a name");
+    if (!email.trim() || !password) {
+      setErr("Email + password required");
       return;
     }
     const r = await fetch("/api/users", {
@@ -81,7 +75,6 @@ export default function AdminClient() {
       body: JSON.stringify({
         email,
         password,
-        pin,
         name: name || email,
         isAdmin,
         access: accessPayload(access),
@@ -94,7 +87,6 @@ export default function AdminClient() {
     }
     setEmail("");
     setPassword("");
-    setPin("");
     setName("");
     setIsAdmin(false);
     setAccess({});
@@ -114,7 +106,7 @@ export default function AdminClient() {
     u: UserRow,
     map: Record<string, Role | "">,
     admin: boolean,
-    newPin: string,
+    newPassword: string,
   ) {
     setErr("");
     const r = await fetch("/api/users/" + u.id, {
@@ -123,7 +115,7 @@ export default function AdminClient() {
       body: JSON.stringify({
         isAdmin: admin,
         access: accessPayload(map),
-        pin: newPin.trim() || undefined,
+        password: newPassword || undefined,
       }),
     });
     const d = await r.json().catch(() => ({}));
@@ -152,29 +144,22 @@ export default function AdminClient() {
       >
         <b>Add user</b>
         <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>
-          Member: set a name + PIN (4–8 digits) and assign projects with role <b>member</b>. They use
-          quick access and can only mark the layout. Or use email + password for viewer / editor / admin.
+          Everyone signs in with email + password. Per project: <b>xem</b> = view only,{" "}
+          <b>member</b> = mark the layout, <b>sua</b> = edit the schedule.
         </p>
         <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
         <input
           type="email"
-          placeholder="Email (leave blank for PIN only)"
+          placeholder="Email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
         <input
           type="password"
           minLength={6}
-          placeholder="Password (min. 6, leave blank for PIN only)"
+          placeholder="Password (min. 6)"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-        />
-        <input
-          inputMode="numeric"
-          pattern="\d{4,8}"
-          placeholder="Quick-access PIN (4–8 digits)"
-          value={pin}
-          onChange={(e) => setPin(e.target.value)}
         />
         <label>
           <input
@@ -221,7 +206,7 @@ function UserCard({
     u: UserRow,
     map: Record<string, Role | "">,
     admin: boolean,
-    pin: string,
+    password: string,
   ) => void;
   onDelete: (u: UserRow) => void;
 }) {
@@ -229,7 +214,7 @@ function UserCard({
   for (const a of user.access) init[a.projectId] = a.role;
   const [map, setMap] = useState<Record<string, Role | "">>(init);
   const [admin, setAdmin] = useState(user.isAdmin);
-  const [pin, setPin] = useState("");
+  const [password, setPassword] = useState("");
   return (
     <section
       style={{
@@ -240,9 +225,6 @@ function UserCard({
       }}
     >
       <b>{user.name}</b> <span style={{ color: "#64748b" }}>{user.email}</span>
-      {user.hasPin ? (
-        <span style={{ marginLeft: 8, color: "#0f766e", fontSize: 12 }}>has PIN</span>
-      ) : null}
       <div style={{ margin: "8px 0" }}>
         <label>
           <input
@@ -263,17 +245,18 @@ function UserCard({
         </label>
       ))}
       <input
-        inputMode="numeric"
-        pattern="\d{4,8}"
-        placeholder={user.hasPin ? "New PIN (blank = keep)" : "Set PIN (4–8 digits)"}
-        value={pin}
-        onChange={(e) => setPin(e.target.value)}
+        type="password"
+        minLength={6}
+        autoComplete="new-password"
+        placeholder="New password (min. 6, blank = keep)"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
         style={{ marginTop: 8, display: "block" }}
       />
       <button
         type="button"
         style={{ marginTop: 8 }}
-        onClick={() => onSave(user, map, admin, pin)}
+        onClick={() => onSave(user, map, admin, password)}
       >
         Save
       </button>{" "}

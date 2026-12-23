@@ -45,10 +45,8 @@ export async function roleFor(
   userId: string,
   isAdmin: boolean,
   projectId: string,
-  quickLogin = false,
 ): Promise<Role | null> {
   if (isAdmin) return "admin";
-  if (quickLogin) return "member";
   const m = await db.collection("members").findOne({ projectId, userId });
   if (!m?.role) return null;
   if (m.role === "admin" || m.role === "sua" || m.role === "member" || m.role === "xem") {

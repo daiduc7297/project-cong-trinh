@@ -83,8 +83,8 @@ Tiến_độ_thi_công_V15 (trial ver).html  ← bản gốc tham khảo, KHÔNG
 src/app/tien-do/route.ts         ← trả tien-do.html sau khi kiểm tra đăng nhập
 src/app/api/projects/...         ← GET/POST danh sách; [id] GET/PUT/DELETE; [id]/lock
 src/app/api/users/..., api/me    ← quản lý user (admin), user hiện tại
-src/app/login/...                ← đăng nhập email/mật khẩu, PIN, "quick" (vào mặt bằng)
-src/app/admin/                   ← /admin: thêm user, cấp PIN, gán quyền
+src/app/login/...                ← đăng nhập email/mật khẩu (đã bỏ PIN và "Quick access" 23/12/2026)
+src/app/admin/                   ← /admin: thêm user, đặt mật khẩu, gán quyền
 src/lib/access.ts                ← vai trò, quyền ghi, mergeMemberJson (rất quan trọng)
 src/lib/session.ts, auth.ts, auth.config.ts, middleware.ts ← xác thực
 src/lib/mongo.ts, dns.ts         ← kết nối Atlas (dns.ts vá lỗi querySrv trên Windows)
