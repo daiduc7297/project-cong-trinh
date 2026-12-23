@@ -5,14 +5,12 @@ declare module "next-auth" {
     user: {
       id: string;
       isAdmin: boolean;
-      quickLogin: boolean;
     } & DefaultSession["user"];
   }
 
   interface User {
     id: string;
     isAdmin?: boolean;
-    quickLogin?: boolean;
   }
 }
 

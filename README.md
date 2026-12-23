@@ -48,9 +48,9 @@ Không đưa URI Mongo vào client. Không commit `.env.local`.
 | Vai trò | Ý nghĩa |
 |---|---|
 | xem | Đọc, PDF, xuất JSON. Không lưu. |
-| member | Nút “Vào mặt bằng” trên login, không nhập gì. Chỉ xem/sửa tab Mặt bằng (tick căn). Server chỉ ghi field `done`. |
+| member | Đăng nhập bằng tài khoản được cấp, theo từng dự án được gán. Chỉ xem/sửa tab Mặt bằng (tick căn). Server chỉ ghi field `done`. |
 | sửa | Lưu dự án được gán, tick mặt bằng. Không xóa dự án. |
-| admin dự án / admin hệ thống | Xóa dự án; admin hệ thống vào `/admin` thêm user / cấp PIN. |
+| admin dự án / admin hệ thống | Xóa dự án; admin hệ thống vào `/admin` thêm user / đặt mật khẩu. |
 
 Hai người sửa cùng lúc: `findOneAndUpdate` theo `rev` — ai ghi khớp rev trước thì được, bản sau (rev cũ) bị bỏ, client im lặng nhận bản đã lưu. Không khóa, không hỏi ghi đè.
 

@@ -45,10 +45,8 @@ export async function roleFor(
   userId: string,
   isAdmin: boolean,
   projectId: string,
-  quickLogin = false,
 ): Promise<Role | null> {
   if (isAdmin) return "admin";
-  if (quickLogin) return "member";
   const m = await db.collection("members").findOne({ projectId, userId });
   if (!m?.role) return null;
   if (m.role === "admin" || m.role === "sua" || m.role === "member" || m.role === "xem") {
@@ -109,43 +107,47 @@ export function canDelete(role: Role | null): boolean {
   return role === "admin";
 }
 
-/** Kỹ sư (member) và người xem (xem) không thấy đơn giá / giá trị BOQ: bỏ `p` của từng dòng và giá trị các Bill khác, đánh dấu `np`. */
+type Row = Record<string, unknown>;
+
+/** Giá trị BOQ của công tác (`R[].v`) → tỷ trọng (tổng 1.000.000): % dự án giữ nguyên, không suy ra được số tiền. */
+function weightsOnly(rows: unknown): unknown {
+  if (!Array.isArray(rows)) return rows;
+  const sum = (rows as Row[]).reduce((n, r) => n + (Number(r?.v) || 0), 0);
+  if (!(sum > 0)) return rows;
+  return (rows as Row[]).map((r) =>
+    Number(r?.v) ? { ...r, v: Math.round((Number(r.v) / sum) * 1e9) / 1e3 } : r,
+  );
+}
+
+/** Kỹ sư (member) và người xem (xem) không thấy tiền: bỏ đơn giá `p` của từng dòng BOQ và giá trị các Bill khác (đánh dấu `np`), `R[].v` chỉ còn tỷ trọng. */
 export function stripBoqMoney(json: unknown): unknown {
   const isStr = typeof json === "string";
-  if (isStr && !(json as string).includes('"boq"')) return json;
-  let o: Record<string, unknown>;
+  let o: Row;
   try {
-    o = isStr ? JSON.parse(json as string) : (json as Record<string, unknown>);
+    o = isStr ? JSON.parse(json as string) : (json as Row);
   } catch {
     return json;
   }
-  const boq = o && (o.boq as Record<string, unknown> | undefined);
-  if (!boq || typeof boq !== "object") return json;
-  const bills = Array.isArray(boq.bills) ? (boq.bills as Record<string, unknown>[]) : [];
-  const out = {
-    ...o,
-    boq: {
-      ...boq,
-      np: 1,
-      bills: bills.map((b) => ({
-        ...b,
-        L: Array.isArray(b.L)
-          ? (b.L as Record<string, unknown>[]).map((l) => {
-              const { p: _p, ...rest } = l;
-              void _p;
-              return rest;
-            })
-          : b.L,
-      })),
-      other: Array.isArray(boq.other)
-        ? (boq.other as Record<string, unknown>[]).map((x) => {
-            const { a: _a, ...rest } = x;
-            void _a;
+  if (!o || typeof o !== "object") return json;
+  const out: Row = { ...o, R: weightsOnly(o.R) };
+  const boq = o.boq as Row | undefined;
+  if (boq && typeof boq === "object") {
+    const drop = (list: unknown, key: string) =>
+      Array.isArray(list)
+        ? (list as Row[]).map((x) => {
+            const rest = { ...x };
+            delete rest[key];
             return rest;
           })
-        : boq.other,
-    },
-  };
+        : list;
+    const bills = Array.isArray(boq.bills) ? (boq.bills as Row[]) : [];
+    out.boq = {
+      ...boq,
+      np: 1,
+      bills: bills.map((b) => ({ ...b, L: drop(b.L, "p") })),
+      other: drop(boq.other, "a"),
+    };
+  }
   return isStr ? JSON.stringify(out) : out;
 }
 

@@ -20,7 +20,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   const db = await getDb();
   await applyPendingUpdates(db);
-  const role = await roleFor(db, r.user.id, r.user.isAdmin, id, r.user.quickLogin);
+  const role = await roleFor(db, r.user.id, r.user.isAdmin, id);
   if (!role) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const doc = await db.collection<ProjectDoc>("projects").findOne({ _id: id });
   if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -32,7 +32,7 @@ export async function PUT(req: Request, ctx: Ctx) {
   if ("error" in r) return r.error;
   const { id } = await ctx.params;
   const db = await getDb();
-  const role = await roleFor(db, r.user.id, r.user.isAdmin, id, r.user.quickLogin);
+  const role = await roleFor(db, r.user.id, r.user.isAdmin, id);
   if (!canWrite(role)) {
     return NextResponse.json({ error: "View only, no edit permission" }, { status: 403 });
   }
@@ -76,7 +76,7 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   if ("error" in r) return r.error;
   const { id } = await ctx.params;
   const db = await getDb();
-  const role = await roleFor(db, r.user.id, r.user.isAdmin, id, r.user.quickLogin);
+  const role = await roleFor(db, r.user.id, r.user.isAdmin, id);
   if (!canDelete(role)) {
     return NextResponse.json({ error: "Only admins can delete projects" }, { status: 403 });
   }

@@ -17,7 +17,7 @@ export async function POST(req: Request, ctx: Ctx) {
   if ("error" in r) return r.error;
   const { id } = await ctx.params;
   const db = await getDb();
-  const role = await roleFor(db, r.user.id, r.user.isAdmin, id, r.user.quickLogin);
+  const role = await roleFor(db, r.user.id, r.user.isAdmin, id);
   if (!canWrite(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

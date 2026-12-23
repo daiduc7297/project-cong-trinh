@@ -33,12 +33,6 @@ export async function GET(req: Request) {
   const col = db.collection<ProjectDoc>("projects");
   const out = (doc: ProjectDoc, role: Role | "member" | "xem") =>
     meta ? metaProject(doc, role) : publicProject(doc, role);
-  if (r.user.quickLogin && !r.user.isAdmin) {
-    const docs = await col.find({}, opts).toArray();
-    return NextResponse.json({
-      projects: docs.map((doc) => out(doc, "member")),
-    });
-  }
   const members = await db
     .collection("members")
     .find({ userId: r.user.id })

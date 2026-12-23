@@ -54,13 +54,13 @@ export default async function LoginPage({
           gap: 16,
           justifyContent: "center",
           width: "100%",
-          maxWidth: 360 * 2 + 16,
+          maxWidth: 360,
         }}
       >
         <form action="/login/email" method="post" style={card}>
           <h1 style={{ margin: 0, fontSize: 18 }}>Sign in</h1>
           <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>
-            Email and password (admin / editor / viewer).
+            Accounts are issued by the administrator.
           </p>
           {q.e === "1" ? (
             <p style={{ margin: 0, color: "#dc2626", fontSize: 13 }}>
@@ -83,21 +83,6 @@ export default async function LoginPage({
           </label>
           <button type="submit" style={btn}>
             Sign in
-          </button>
-        </form>
-
-        <form action="/login/quick" method="post" style={card}>
-          <h1 style={{ margin: 0, fontSize: 18 }}>Quick access</h1>
-          <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>
-            No account needed. Opens the Layout tab only, to mark units.
-          </p>
-          {q.e === "2" ? (
-            <p style={{ margin: 0, color: "#dc2626", fontSize: 13 }}>
-              Could not sign in, try again.
-            </p>
-          ) : null}
-          <button type="submit" style={{ ...btn, background: "#0f766e" }}>
-            Open layout
           </button>
         </form>
       </div>
