@@ -1825,25 +1825,38 @@ function lotRows(u){const out=[];S.R.forEach((r,i)=>{if(r.sum||r.mile)return;
   if(!(r.wt!=null&&S.W)&&S.done['t'+r.id]===undefined)return;
   if(r.zn&&u.z!=r.zn)return;if(!lotF(r)(u))return;
   out.push([r,i,r.wt!=null?'w'+r.wt:'t'+r.id])});return out}
+/* plan vs actual of one task on the units it covers, at the report date */
+function upStat(c,i,us,set){const rd=S.info.status,tot=us.length,dn=us.filter(x=>set.has(x.id)).length,a=tot?dn/tot:0,
+  pl=Math.min(1,Math.max(0,(DI(rd)+1-c.tS[i])/(c.ds[i]||1))),done=dn>=tot,late=!done&&(rd>c.fn[i]||(rd>=c.sd[i]&&a<pl*.95));
+ return{tot,dn,pl,done,late,now:!done&&rd>=c.sd[i],ld:late&&rd>c.fn[i]?DI(rd)-DI(c.fn[i]):0,s:c.sd[i],f:c.fn[i]}}
+function upRow(key,k,i,name,g,tip){const a=g.tot?g.dn/g.tot:0,r=S.R[i],
+  col=g.done?'#16a34a':g.late?'#dc2626':g.now?'#d97706':'var(--mut)',
+  txt=g.done?'Done':g.late?(g.ld?'Late '+g.ld+' d':'Behind plan'):g.now?'In progress':'Not due';
+ return`<tr data-ur="${i}" data-uw="${r.wt!=null?r.wt:''}" class="${g.late?'urlate':''}" style="cursor:pointer${k==key?';background:var(--card)':''}" title="${esc(tip||'Show this work item on the layout')}">`
+  +`<td>${esc(name)}</td><td>${fd(g.s)}</td><td>${fd(g.f)}</td>`
+  +`<td><span class="hzb"><i style="width:${(a*100).toFixed(0)}%"></i><u style="left:${(g.pl*100).toFixed(0)}%"></u></span> <b style="color:${col}">${g.dn}/${g.tot}</b> <b style="color:${col}">${txt}</b>${g.nl?` <small style="color:${col}">· ${g.nl} lot${g.nl>1?'s':''}</small>`:''}</td></tr>`}
+/* all lots: one line per work item; delay = the most delayed lot, so early lots do not hide a late one */
+function upAll(c){const U=gU(),G=new Map();
+ S.R.forEach((r,i)=>{if(r.sum||r.mile||r.link)return;if(!(r.wt!=null&&S.W)&&S.done['t'+r.id]===undefined)return;
+  const f=lotF(r),us=U.filter(u=>f(u)&&!(r.zn&&u.z!=r.zn));if(!us.length)return;
+  const k=r.wt!=null&&S.W?'w'+r.wt:'t'+r.id;let g=G.get(k);if(!g)G.set(k,g={k,i,name:r.wt!=null&&S.W?S.W[r.wt]||r.name:r.name,o:r.wt!=null&&S.W?r.wt:1e6+i,set:new Set(S.done[k]||[]),ids:new Set(),s:1e9,f:0,pw:0,w:0,ld:0,late:false,lots:{}});
+  const t=upStat(c,i,us,g.set);us.forEach(u=>g.ids.add(u.id));g.s=Math.min(g.s,t.s);g.f=Math.max(g.f,t.f);g.pw+=t.pl*t.tot;g.w+=t.tot;
+  if(t.late){g.late=true;g.ld=Math.max(g.ld,t.ld);[...new Set(us.filter(u=>!g.set.has(u.id)).map(u=>u.b))].forEach(b=>g.lots[b]=Math.max(g.lots[b]||0,t.ld))}});
+ return[...G.values()].sort((a,b)=>a.o-b.o).map(g=>{g.tot=g.ids.size;g.dn=[...g.ids].filter(x=>g.set.has(x)).length;g.pl=g.w?g.pw/g.w:0;g.done=g.dn>=g.tot;g.now=!g.done&&S.info.status>=g.s;g.nl=Object.keys(g.lots).length;return g})}
 function unitPanel(key){
- if(!V.gu)return'';const u=gU().find(x=>x.id==V.gu);if(!u)return'';
+ if(V.gpx==null)V.gpx=innerWidth<=760;if(V.gpx)return'';
+ const U=gU();if(!U.length)return'';const u=V.gu?U.find(x=>x.id==V.gu):null,one=!!(u&&V.gpl);
  const c=compute();if(c.err&&c.err.length)return'';
- const rd=S.info.status,rows=lotRows(u);if(!rows.length)return'';
- const us=gU().filter(x=>x.b==u.b),tot=us.length;let full=0;
- const tr=rows.map(([r,i,k])=>{
-  const set=new Set(S.done[k]||[]),dn=us.filter(x=>set.has(x.id)).length,a=tot?dn/tot:0;
-  if(dn>=tot)full++;
-  const pl=Math.min(1,Math.max(0,(DI(rd)+1-c.tS[i])/(c.ds[i]||1)));
-  const done=dn>=tot,late=!done&&(rd>c.fn[i]||(rd>=c.sd[i]&&a<pl*.95)),now=!done&&rd>=c.sd[i];
-  const col=done?'#16a34a':late?'#dc2626':now?'#d97706':'var(--mut)';
-  const txt=done?'Done':late?(rd>c.fn[i]?'Late '+(DI(rd)-DI(c.fn[i]))+' d':'Behind plan'):now?'In progress':'Not due';
-  return`<tr data-ur="${i}" data-uw="${r.wt!=null?r.wt:''}" class="${late?'urlate':''}" style="cursor:pointer${k==key?';background:var(--card)':''}" title="Show this work item on the layout">`
-   +`<td>${esc(r.name)}</td><td>${fd(c.sd[i])}</td><td>${fd(c.fn[i])}</td>`
-   +`<td><span class="hzb"><i style="width:${(a*100).toFixed(0)}%"></i><u style="left:${(pl*100).toFixed(0)}%"></u></span> <b style="color:${col}">${dn}/${tot}</b> <b style="color:${col}">${txt}</b></td></tr>`}).join('');
- return`<div class="hzt"><div class="hzs"><b>Lot ${esc(u.b)}</b> · ${tot} units · ${full}/${rows.length} work items finished`
-  +`<button data-gux="1" style="float:right">✕ Close</button></div>`
-  +`<table class="pt"><tr><th>Activities in this lot</th><th>Start</th><th>Finish</th><th>Actual vs plan</th></tr>${tr}</table></div>`}
-function tapUnit(id){const k=curKey();if(!gEd()){V.gu=id;ib0();render();return}if(!(S.done[k]||[]).includes(id)){snap();setTick(k,id,true);save();render()}ibShow(k,id)}
+ let tr,n,full=0,tot;
+ if(one){const us=U.filter(x=>x.b==u.b),rows=lotRows(u);tot=us.length;n=rows.length;
+  tr=rows.map(([r,i,k])=>{const g=upStat(c,i,us,new Set(S.done[k]||[]));if(g.done)full++;return upRow(key,k,i,r.name,g)}).join('')}
+ else{const G=upAll(c);tot=U.length;n=G.length;
+  tr=G.map(g=>{if(g.done)full++;return upRow(key,g.k,g.i,g.name,g,g.nl?'Late lots: '+Object.entries(g.lots).map(([b,d])=>b+(d?' (late '+d+' d)':' (behind plan)')).join(', '):'')}).join('')}
+ if(!n&&!one)return'';
+ return`<div class="hzt"><div class="hzs hzh">${u?`<button data-gpl="0" class="${one?'':'on'}">All lots</button><button data-gpl="1" class="${one?'on':''}">Lot ${esc(u.b)}</button>`:'<b>All lots</b>'}<span>${tot} units · ${full}/${n} work items finished</span>`
+  +`<button data-gux="1" style="margin-left:auto">✕ Close</button></div>`
+  +`<table class="pt"><tr><th>${one?'Activities in this lot':'Activities in all lots'}</th><th>Start</th><th>Finish</th><th>Actual vs plan</th></tr>${tr}</table></div>`}
+function tapUnit(id){const k=curKey();if(!gEd()){V.gu=id;V.gpx=false;ib0();render();return}if(!(S.done[k]||[]).includes(id)){snap();setTick(k,id,true);save();render()}ibShow(k,id)}
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.rk==null||t.type!=='range')return;
  const l=document.querySelector(`[data-rcv="${t.dataset.rk}"]`);if(l)l.textContent=t.dataset.rk=='ot'?'+'+t.value+'h':'+'+t.value});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.rk==null)return;
@@ -1856,9 +1869,10 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  const c=compute(),F=paceFC(c);V.rc=rcGet();
  V.rc.tgt=b.dataset.rct=='bl'?F.pf:ID(Math.max(DI(S.info.status),DI(F.ff)-rcBehind(c,F)));
  render()});
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ged],[data-gux],tr[data-ur]');if(!t)return;
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ged],[data-gux],[data-gpl],tr[data-ur]');if(!t)return;
  if(t.dataset.ged!=null){V.ged=!gEd();V.multi=false;if(V.ged)V.gu=null;ib0();render();return}
- if(t.dataset.gux!=null){V.gu=null;render();return}
+ if(t.dataset.gux!=null){V.gu=null;V.gpx=true;render();return}
+ if(t.dataset.gpl!=null){V.gpl=t.dataset.gpl=='1';render();return}
  const i=+t.dataset.ur;if(S.W&&t.dataset.uw!==''){V.gw=+t.dataset.uw}else{V.gs=i}render()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button[data-ib]');if(!b||!IB)return;const o=b.dataset.ib,{k,id}=IB;
  if(o=='x'){ib0();return}
