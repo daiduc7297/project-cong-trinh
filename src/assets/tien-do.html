@@ -181,7 +181,7 @@ function undo(){if(!HIST.length)return;FUT.push(JSON.stringify(S));S=JSON.parse(
 function redo(){if(!FUT.length)return;HIST.push(JSON.stringify(S));S=JSON.parse(FUT.pop());save();render()}
 const fillPj=()=>{$('#pj').innerHTML=Object.keys(ALL).map(k=>`<option value="${esc(k)}"${k==CUR?' selected':''}>${esc(ALL[k].name)}</option>`).join('')};
 const leaveOk=()=>{if(!isDirty())return true;return confirm('You have unsaved changes in this project. Leave without saving?')};
-async function loadProj(id){if(!ALL[id])return;if(!ALL[id].json||ALL[id].jr!==ALL[id].rev)stat('Loading project…');if(!(await ensureJson(id))){stat('Could not load project');fillPj();return}ib0();CUR=id;DIRTY=false;S=JSON.parse(ALL[id].json);lastSaved=asStr(ALL[id].json);SVST='';REV=ALL[id].jr||0;ROLE=ALL[id].role||ROLE;HIST=[];FUT=[];V.sel=0;V.rl={};V.mvo={};lsSet();fillPj();applyRole();render();DIRTY=false;svBtn()}
+async function loadProj(id){if(!ALL[id])return;if(!ALL[id].json||ALL[id].jr!==ALL[id].rev)stat('Loading project…');if(!(await ensureJson(id))){stat('Could not load project');fillPj();return}ib0();CUR=id;DIRTY=false;S=JSON.parse(ALL[id].json);lastSaved=asStr(ALL[id].json);SVST='';REV=ALL[id].jr||0;ROLE=ALL[id].role||ROLE;HIST=[];FUT=[];V.sel=0;V.rl={};V.mvo={};V.ho=false;V.hod=0;lsSet();fillPj();applyRole();render();DIRTY=false;svBtn()}
 async function createRemote(nm,d){if(!d)return;if(!leaveOk())return;const {ok,status,d:p}=await api('/api/projects',{method:'POST',body:JSON.stringify({name:nm,json:d})});if(!ok){stat((p&&p.error)||('Could not create '+status));alert((p&&p.error)||'Could not create project');return}applyP(p);CUR=p.id;S=typeof p.json==='string'?JSON.parse(p.json):p.json;REV=p.rev||1;ROLE=p.role||'sua';lastSaved=asStr(p.json);DIRTY=false;lsSet();fillPj();applyRole();render();DIRTY=false;svBtn();stat('Created')}
 function setF(r,f,v,inp){if(f=='as'||f=='af'){const s=pd(v);if(!isNaN(s))r[f=='as'?'bs':'bf']=s}else if(f=='pct'){let n=parseFloat(String(v).replace('%','').replace(',','.'));if(isNaN(n))return;r.pct=Math.min(1,Math.max(0,inp||n>1?n/100:n))}else if(f=='dur')r.dur=Math.max(0,+v||0);else r[f]=v}
 const today=()=>Math.floor(Date.now()/864e5);
@@ -1202,7 +1202,7 @@ function goLoc(i){const T=locT(i);if(!T)return;let c=null;try{c=compute()}catch(
  V.back={tab:V.tab,y:window.scrollY,sc:[...document.querySelectorAll('#v .pl,#lp,#rp,.mvw')].map(e=>e.scrollTop)};
  if(T.m4){if(isHyb())V.lay='m';V.m4l=T.L[0];V.m4k=T.k;V.m4m='act';V.foc={i,lab};V.tab=2;render();window.scrollTo(0,0);return}
  if(T.h){if(isHyb())V.lay='h';V.hv=T.v;if(T.f!=null)V.hfl=T.f;if(T.k)V.hk=T.k;V.hzm=1;V.foc={i,h:1,lab};V.tab=2;render();window.scrollTo(0,0);return}
- if(S.W)V.gw=T.key;else V.gs=T.key;V.foc={i,L:T.L,z:T.z,lab,fit:1};V.tab=2;render();window.scrollTo(0,0)}
+ V.ho=false;if(S.W)V.gw=T.key;else V.gs=T.key;V.foc={i,L:T.L,z:T.z,lab,fit:1};V.tab=2;render();window.scrollTo(0,0)}
 function fzBar(){return V.foc?`<div class="row fzb"><button data-fzb="1">← Back</button><span>${esc(V.foc.lab||'')}</span></div>`:''}
 function fzFit(){const f=V.foc;if(!f||!f.fit)return;f.fit=0;const w=document.getElementById('gwrap'),P=S.plan;if(!w||!P)return;const us=gU().filter(u=>(f.L&&f.L.length&&f.L.includes(u.b))||(f.z!=null&&u.z==f.z));if(!us.length)return;
  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;us.forEach(u=>u.p.forEach(q=>{x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])}));
@@ -1226,15 +1226,30 @@ async function gplanImg(k){const P=S.plan,cv=await gplanCanvas(k);if(!cv)return 
 function bgT(){V.nobg=false;return''}
 /* Edit OFF: tapping a unit opens its work-item panel. Edit ON: tapping marks it done. */
 function gEd(){if(!canWrite())return false;if(V.ged==null)V.ged=!!(FIELD||ROLE==='member');return V.ged}
-function gHTML(){const P=S.plan,us=gU(),n=us.length;let key,head;
- if(S.W){const w=Math.min(Math.max(V.gw||0,0),S.W.length-1);V.gw=w;key='w'+w;const d=new Set(S.done[key]||[]),Z=[...new Set(us.map(u=>u.z))].filter(Boolean).sort((a,b)=>a-b);
+/* ---- Handover of units (low-rise layouts). Stored as done.ho / dd.ho {unit id: date}.
+   Record only: not a work item, so it never enters task %, quantities, S-curve, forecast or BOQ value. */
+const HOK='ho',hoOn=()=>!!V.ho&&isG()&&!isH()&&!isM4();
+function hoStat(){const us=gU(),d=new Set((S.done||{})[HOK]||[]),L=new Map();us.forEach(u=>{let g=L.get(u.b);if(!g)L.set(u.b,g={b:u.b,t:0,d:0,l:0});g.t++;if(d.has(u.id)){g.d++;g.l=Math.max(g.l,ddOf(HOK,u.id)||0)}});
+ const lots=[...L.values()];return{lots,t:us.length,d:lots.reduce((a,g)=>a+g.d,0),l:lots.reduce((a,g)=>Math.max(a,g.l),0)}}
+function hoPanel(){if(V.hopx==null)V.hopx=innerWidth<=760;if(V.hopx)return'';const H=hoStat();if(!H.t)return'';
+ const row=(g,b)=>{const p=g.t?g.d/g.t:0,c=g.d>=g.t?'#16a34a':g.d?'#d97706':'var(--mut)',n=x=>b?`<b>${x}</b>`:x;return`<tr><td>${n(esc(g.b))}</td><td>${n(g.t)}</td><td><b style="color:${c}">${g.d}</b></td><td>${n(g.t-g.d)}</td><td style="white-space:nowrap">${innerWidth<=760?'':`<span class="hzb"><i style="width:${(p*100).toFixed(0)}%"></i></span> `}${n((g.d&&p<.01?'<1':g.d<g.t?Math.min(99,Math.round(p*100)):100)+'%')}</td><td>${g.l?fd(g.l):'–'}</td></tr>`};
+ return`<div class="hzt" id="hot"><div class="hzs hzh"><b>Handover by lot</b><span>${H.lots.filter(g=>g.d>=g.t).length}/${H.lots.length} lots fully handed over</span><button data-hop="1" style="margin-left:auto">✕ Close</button></div>`
+  +`<table class="pt"><tr><th>Lot</th><th>Units</th><th>Handed over</th><th>Remaining</th><th>%</th><th>Last handover</th></tr>${H.lots.map(g=>row(g)).join('')}${row({b:'Total',t:H.t,d:H.d,l:H.l},1)}</table>`
+  +`<p style="color:var(--mut);font-size:11px;margin:4px 0">Record only – not counted in progress, quantities or BOQ value.</p></div>`}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ho],[data-hop]');if(!t)return;
+ if(t.dataset.hop!=null)V.hopx=!V.hopx;else{V.ho=t.dataset.ho=='1';V.foc=null;V.tool='tick';ib0()}render()});
+document.addEventListener('change',e=>{if(e.target.id!=='hod')return;const d=pd(e.target.value);V.hod=d&&!isNaN(d)&&d<dayNow()?d:0;render()});
+function gHTML(){const P=S.plan,us=gU(),n=us.length,ho=hoOn();let key,head;
+ const seg=n?`<span class="m4seg hzh"><button data-ho="0" class="${ho?'':'on'}">Work items</button><button data-ho="1" class="${ho?'on':''}" title="Units handed over – record only, not counted in progress or BOQ">Handover</button></span>`:'';
+ if(ho){const H=hoStat();key=HOK;head=`<b>Handed over: ${H.d}/${H.t} units (${H.t?(H.d/H.t*100).toFixed(H.d&&H.d<H.t?1:0):0}%)</b><button data-hop="1" class="${V.hopx||(V.hopx==null&&innerWidth<=760)?'':'on'}">By lot</button>`+(gEd()?`<label title="Date recorded for the units you mark now">Handover date: <input type="date" id="hod" value="${iso(V.hod||dayNow())}" max="${iso(dayNow())}"></label>`:'')}
+ else if(S.W){const w=Math.min(Math.max(V.gw||0,0),S.W.length-1);V.gw=w;key='w'+w;const d=new Set(S.done[key]||[]),Z=[...new Set(us.map(u=>u.z))].filter(Boolean).sort((a,b)=>a-b);
   head=`<span class="ghs"><b>Task:</b><select id="gw" style="max-width:560px">${S.W.map((nm,i)=>`<option value="${i}"${i==w?' selected':''}>${i+1}. ${esc(nm)}</option>`).join('')}</select></span><b>Total: ${us.filter(u=>d.has(u.id)).length}/${us.length}</b>`+bgT()}
  else{const leaves=S.R.map((r,i)=>[r,i]).filter(([r])=>!r.sum);if(!S.R[V.gs]||S.R[V.gs].sum)V.gs=leaves[0][1];key='t'+S.R[V.gs].id;const dn=(S.done[key]||[]).length;
   head=`<span class="ghs"><b>Task:</b><select id="gs" style="max-width:420px">${leaves.map(([r,i])=>`<option value="${i}"${i==V.gs?' selected':''}>${r.id}. ${esc(r.name)}</option>`).join('')}</select></span><b>${dn}/${n} units (${n?Math.round(dn/n*100):0}%)</b>`+bgT()}
  const tools=`<div class="row"><button data-tool="tick" class="${(V.tool||'tick')=='tick'?'on':''}">Mark units</button><button data-tool="row" class="${V.tool=='row'?'on':''}">Draw unit row</button><button data-tool="del" class="${V.tool=='del'?'on':''}">Delete row</button> <button data-an="1">Renumber blocks (Zone 2.1, 2.2…)</button> <label>Background image: <input type="file" id="gbg" accept="image/*"></label> <label>Load layout file (keeps ticks): <input type="file" id="gly" accept=".json,application/json"></label> <span style="color:var(--mut)">${V.tool=='row'?'Click 3 points: frontage start, frontage end, depth; then enter “block name, number of units, zone”.':V.tool=='del'?'Click a unit to delete the whole row.':'Choose “Mark units” to go back to marking mode.'}</span></div>`+blockTable();
- const ed=gEd(),pane=ed?'':unitPanel(key);
+ const ed=gEd(),pane=ho?hoPanel():ed?'':unitPanel(key);
  const svg=`<div id="gwrap" class="${ed&&V.multi?'multi':''}">${gplan(key,1)}</div>`;
- return`<div class="pl gp">${fzBar()}<div class="row gh">${head}${canWrite()?`<button data-ged="1" class="${ed?'on':''}" title="Edit ON: tap a unit to mark it done. Edit OFF: tap a unit to see its work items.">Edit: ${ed?'ON':'OFF'}</button>`:''}${ed?`<button data-multi="1" class="${V.multi?'on':''}" title="Turn on, then drag with a finger or mouse to mark many units; two fingers to zoom">Multi-mark</button>`:''}</div>${pane?`<div class="hzg"><div class="hzw">${svg}</div>${pane}</div>`:svg}<details id="gt" class="gtools"${V.gt?' open':''}><summary>⋯ Edit layout</summary>${tools}</details></div>`}
+ return`<div class="pl gp">${fzBar()}<div class="row gh">${seg}${head}${canWrite()?`<button data-ged="1" class="${ed?'on':''}" title="Edit ON: tap a unit to mark it done. Edit OFF: tap a unit to see its ${ho?'handover date':'work items'}.">Edit: ${ed?'ON':'OFF'}</button>`:''}${ed?`<button data-multi="1" class="${V.multi?'on':''}" title="Turn on, then drag with a finger or mouse to mark many units; two fingers to zoom">Multi-mark</button>`:''}</div>${pane?`<div class="hzg"><div class="hzw">${svg}</div>${pane}</div>`:svg}<details id="gt" class="gtools"${V.gt?' open':''}><summary>⋯ Edit layout</summary>${tools}</details></div>`}
 /* ---- xuất PDF ---- */
 const NEEDP={},need=(url,g)=>window[g]?Promise.resolve():(NEEDP[url]||(NEEDP[url]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=url;s.onload=ok;s.onerror=e=>{delete NEEDP[url];s.remove();no(e)};document.head.appendChild(s)})));
 const PDFLIB=[['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf'],['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','html2canvas']];
@@ -1531,7 +1546,7 @@ function suSoon(c,n){const rd=S.info.status,par=fcPar(),get=w=>{const L=[];S.R.f
  return suH('Starting in the next '+w+' weeks','Sắp bắt đầu trong '+w+' tuần','margin-top:14px')+L.slice(0,n).map(([d,i])=>{const m=suN(S.R[i].name),p=par[i]>=0?suN(S.R[par[i]].name)[0]:'';return`<div style="display:flex;border-bottom:1px solid #dfe3ea;font-size:12.5px;line-height:17px;padding:4px 0"><div style="width:52px;font-weight:700;color:${SUC.act}">${fd(d).slice(0,5)}</div><div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden"><b>${m[0]}</b> <span style="color:${SUC.mut}">${m[1]}</span>${p?`<div style="font-size:11.5px;color:${SUC.mut}">${p}</div>`:''}</div></div>`}).join('')+(L.length>n?`<div style="font-size:12px;color:${SUC.mut};margin-top:3px">+${L.length-n} more / việc khác</div>`:'')}
 async function makeSum(o){stat('Creating PDF…');const c=compute();if(c.err&&c.err.length){stat('Fix the schedule errors first');alert('Fix the schedule errors first (Schedule tab).');return}
  await Promise.all(PDFLIB.map(([u,g])=>need(u,g)));const rd=S.info.status,F=paceFC(c),M=suModel(c,F),B=[suP1(c,F,M),''],TL=[];
- let q=null;Object.values(S.dd||{}).forEach(m=>Object.values(m||{}).forEach(d=>{if(d!=null&&d<=rd&&(q==null||d>q))q=d}));
+ let q=null;Object.entries(S.dd||{}).forEach(([k,m])=>k!==HOK&&Object.values(m||{}).forEach(d=>{if(d!=null&&d<=rd&&(q==null||d>q))q=d}));
  const{jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'pt',format:'a4'}),box=document.createElement('div');box.className='pdfbox';box.style.cssText=`position:fixed;left:-99999px;top:0;width:${SUW}px;height:${SUH}px;background:#fff;color:${SUC.ink};font:13px Arial,Helvetica,sans-serif`;document.body.appendChild(box);
  const wrap=(h,i)=>`<div style="box-sizing:border-box;width:${SUW}px;height:${SUH}px;overflow:hidden;padding:10px 14px"><div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid ${SUC.ink};padding-bottom:6px;margin-bottom:11px"><div style="min-width:0;overflow:hidden"><div style="font-size:21px;line-height:25px;font-weight:700;white-space:nowrap">${esc(S.info.name)}</div><div style="font-size:12.5px;color:${SUC.mut}">Progress summary / Báo cáo tiến độ tóm tắt</div></div><div style="font-size:12.5px;color:#334155;white-space:nowrap;padding-left:14px">Report date / Ngày báo cáo <b>${fd(rd)}</b>${q?` · Quantities to / Khối lượng đến <b>${fd(q)}</b>`:''} · ${i+1}/${B.length}</div></div>${h}</div>`;
  try{/* page 2: drop rows of the 2-week list until it fits */
@@ -1808,17 +1823,17 @@ const ddOf=(k,id)=>{const m=(S.dd||{})[k];return m&&m[id]!=null?m[id]:null};
 function ddMap(fn){if(!S.dd)return;Object.keys(S.dd).forEach(k=>{const n={};Object.entries(S.dd[k]||{}).forEach(([id,d])=>{const x=fn(id);if(x!==undefined)n[x]=d});S.dd[k]=n})}
 /* d: undefined = hôm nay; null = chưa ghi ngày; số = ngày */
 function setTick(k,id,on,d){S.done=S.done||{};S.dd=S.dd||{};const a=new Set(S.done[k]||[]);
- if(on){a.add(id);const m=S.dd[k]=S.dd[k]||{};if(d===null)delete m[id];else m[id]=d===undefined?dayNow():d}
+ if(on){a.add(id);const m=S.dd[k]=S.dd[k]||{};if(d===null)delete m[id];else m[id]=d===undefined?(k===HOK&&V.hod||dayNow()):d}
  else{a.delete(id);if(S.dd[k])delete S.dd[k][id]}
  S.done[k]=[...a]}
-const curKey=()=>S.W?'w'+(V.gw||0):'t'+S.R[V.gs].id;
+const curKey=()=>hoOn()?HOK:S.W?'w'+(V.gw||0):'t'+S.R[V.gs].id;
 /* ---- hộp thông tin căn ---- */
 function ib0(){IB=null;const e=document.getElementById('ib');if(e)e.remove()}
 function ibShow(k,id){IB={k,id,pid:CUR};ibDraw()}
 function ibDraw(){if(!IB||V.tab!=2){ib0();return}let e=document.getElementById('ib');if(!e){e=document.createElement('div');e.id='ib';document.body.appendChild(e)}
  const on=(S.done[IB.k]||[]).includes(IB.id),d=ddOf(IB.k,IB.id),s=String(IB.id),j=s.lastIndexOf('-'),lo=j>0?s.slice(0,j):s,can=j>0?s.slice(j+1):'',
-  wn=S.W?(S.W[+IB.k.slice(1)]||''):((S.R.find(r=>'t'+r.id==IB.k)||{}).name||'');
- e.innerHTML=`<div><b>Lot ${esc(lo)}${can?' · unit '+esc(can):''}</b><span style="color:var(--mut)">${esc(wn)}</span>${on?(d?'Done on <b>'+fd(d)+'</b>':'Done · <i>no date</i>'):'Not done'}</div>`+(on?'<button data-ib="date">Edit date</button><button data-ib="off">Unmark</button>':'<button data-ib="on">Mark done</button>')+'<button data-ib="x">✕</button>'}
+  hk=IB.k===HOK,wb=!hk||(canWrite()&&gEd()),wn=S.W&&!hk?(S.W[+IB.k.slice(1)]||''):((S.R.find(r=>'t'+r.id==IB.k)||{}).name||'');
+ e.innerHTML=`<div><b>Lot ${esc(lo)}${can?' · unit '+esc(can):''}</b>${hk?' · ':`<span style="color:var(--mut)">${esc(wn)}</span>`}${on?(d?(hk?'Handed over on <b>':'Done on <b>')+fd(d)+'</b>':(hk?'Handed over':'Done')+' · <i>no date</i>'):hk?'Not handed over':'Not done'}</div>`+(!wb?'':on?'<button data-ib="date">Edit date</button><button data-ib="off">Unmark</button>':`<button data-ib="on">Mark ${hk?'handed over':'done'}</button>`)+'<button data-ib="x">✕</button>'}
 /* every work item that covers this lot; pile pressing is tracked on the Piling tab */
 function lotRows(u){const out=[];S.R.forEach((r,i)=>{if(r.sum||r.mile)return;
   if(r.link)return;
@@ -1856,7 +1871,7 @@ function unitPanel(key){
  return`<div class="hzt"><div class="hzs hzh">${u?`<button data-gpl="0" class="${one?'':'on'}">All lots</button><button data-gpl="1" class="${one?'on':''}">Lot ${esc(u.b)}</button>`:'<b>All lots</b>'}<span>${tot} units · ${full}/${n} work items finished</span>`
   +`<button data-gux="1" style="margin-left:auto">✕ Close</button></div>`
   +`<table class="pt"><tr><th>${one?'Activities in this lot':'Activities in all lots'}</th><th>Start</th><th>Finish</th><th>Actual vs plan</th></tr>${tr}</table></div>`}
-function tapUnit(id){const k=curKey();if(!gEd()){V.gu=id;V.gpx=false;ib0();render();return}if(!(S.done[k]||[]).includes(id)){snap();setTick(k,id,true);save();render()}ibShow(k,id)}
+function tapUnit(id){const k=curKey();if(k===HOK&&!gEd()){ibShow(k,id);return}if(!gEd()){V.gu=id;V.gpx=false;ib0();render();return}if(!(S.done[k]||[]).includes(id)){snap();setTick(k,id,true);save();render()}ibShow(k,id)}
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.rk==null||t.type!=='range')return;
  const l=document.querySelector(`[data-rcv="${t.dataset.rk}"]`);if(l)l.textContent=t.dataset.rk=='ot'?'+'+t.value+'h':'+'+t.value});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.rk==null)return;
@@ -1877,7 +1892,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button[data-ib]');if(!b||!IB)return;const o=b.dataset.ib,{k,id}=IB;
  if(o=='x'){ib0();return}
  if(!canWrite())return;
- if(o=='date'){const v=prompt('Done date (dd/mm/yyyy):',fd(ddOf(k,id)||dayNow()));if(v==null)return;const n=pd(v);if(isNaN(n)||!n){alert('Invalid date');return}snap();setTick(k,id,true,n);save();render();return}
+ if(o=='date'){const v=prompt((k===HOK?'Handover':'Done')+' date (dd/mm/yyyy):',fd(ddOf(k,id)||dayNow()));if(v==null)return;const n=pd(v);if(isNaN(n)||!n){alert('Invalid date');return}snap();setTick(k,id,true,n);save();render();return}
  if(o=='off'){snap();setTick(k,id,false);save();render();return}
  if(o=='on'){snap();setTick(k,id,true);save();render()}});
 /* ---- thu phóng mặt bằng ---- */
@@ -2116,9 +2131,9 @@ boot();
   const g=[...document.querySelectorAll('#sv g[data-u]')].find(x=>x.dataset.u===id),pg=g&&g.querySelector('polygon');if(pg)pg.classList.toggle('on',DRG.mode)};
  const finish=()=>{if(!DRG)return;const d=DRG;DRG=null;if(d.moved){SWALLOW=true;setTimeout(()=>{SWALLOW=false},50);save();render()}};
  document.addEventListener('mousedown',e=>{
-  if(e.button!==0||!canWrite()||!isG()||V.tab!=2||(V.tool&&V.tool!='tick'))return;
+  if(e.button!==0||!canWrite()||!isG()||V.tab!=2||(hoOn()&&!gEd())||(V.tool&&V.tool!='tick'))return;
   const id=unitAt(e.clientX,e.clientY);if(!id)return;e.preventDefault();
-  const k=S.W?'w'+(V.gw||0):'t'+S.R[V.gs].id;
+  const k=curKey();
   DRG={k,mode:!(S.done[k]||[]).includes(id),start:id,last:id,moved:false,px:e.clientX,py:e.clientY}});
  document.addEventListener('mousemove',e=>{
   if(!DRG)return;if(e.buttons===0){finish();return}
@@ -2130,7 +2145,7 @@ boot();
  document.addEventListener('mouseup',finish);
  document.addEventListener('touchstart',e=>{const w=e.target.closest&&e.target.closest('#gwrap');if(!w||!isG()||V.tab!=2)return;
   if(e.touches.length>=2){if(DRG&&DRG.touch){if(DRG.moved){save()}DRG=null}const a=e.touches[0],b=e.touches[1];PIN={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,z:curZoom(),mx:(a.clientX+b.clientX)/2,my:(a.clientY+b.clientY)/2};e.preventDefault();return}
-  if(e.touches.length==1&&V.multi&&canWrite()&&(!V.tool||V.tool=='tick')){const t=e.touches[0],id=unitAt(t.clientX,t.clientY);e.preventDefault();if(!id)return;const k=S.W?'w'+(V.gw||0):'t'+S.R[V.gs].id;DRG={k,mode:!(S.done[k]||[]).includes(id),start:id,last:id,moved:false,touch:1,px:t.clientX,py:t.clientY}}},{passive:false});
+  if(e.touches.length==1&&V.multi&&canWrite()&&(!V.tool||V.tool=='tick')){const t=e.touches[0],id=unitAt(t.clientX,t.clientY);e.preventDefault();if(!id)return;const k=curKey();DRG={k,mode:!(S.done[k]||[]).includes(id),start:id,last:id,moved:false,touch:1,px:t.clientX,py:t.clientY}}},{passive:false});
  document.addEventListener('touchmove',e=>{
   if(PIN&&e.touches.length>=2){e.preventDefault();const a=e.touches[0],b=e.touches[1],mx=(a.clientX+b.clientX)/2,my=(a.clientY+b.clientY)/2,w=document.getElementById('gwrap');if(!w)return;w.scrollLeft+=PIN.mx-mx;w.scrollTop+=PIN.my-my;setZoom(PIN.z*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/PIN.d,mx,my);PIN.mx=mx;PIN.my=my;return}
   if(DRG&&DRG.touch&&e.touches.length==1){e.preventDefault();const t=e.touches[0],dx=t.clientX-DRG.px,dy=t.clientY-DRG.py,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/3));

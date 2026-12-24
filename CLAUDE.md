@@ -121,6 +121,7 @@ Document `projects`: `{ _id, name, json, rev, lockedBy, lockedByName, lockedAt, 
 | `hideRes` | `true` → ẩn biểu đồ kỹ sư + máy móc dưới Gantt (màn hình và PDF) | — |
 | `plan` | Mặt bằng: `W, H, bg, rows[]` — mỗi dãy `{b (lô), n (số căn), z (zone), A/B/C (tọa độ)}` | — |
 | `done`, `dd` | Căn đã xong theo đầu mục, ngày xong | Thực tế |
+| `done.ho`, `dd.ho` | (24/12/2026) **Bàn giao căn**, dự án thấp tầng có mặt bằng (`isG()`): tab Layout → **Handover**, tick căn đã bàn giao + ngày bàn giao, bảng theo lô (`hoStat`, `hoPanel`). Chỉ để ghi nhận: không phải đầu mục trong `W`/`R`, **không** tính vào % tiến độ, khối lượng, đường S, dự báo, giá trị BOQ. Kỹ sư ghi được (đi cùng `done`/`dd`) | Thực tế |
 | `piles`, `pl` | Ép cọc; `pl[] = {n (lô), t (tổng cọc), d (lũy kế)}` | Thực tế |
 | `hist` | Các baseline đã lưu | Kế hoạch |
 | `R[].v` | (tùy chọn) Giá trị BOQ của công tác. Có `v` → % dự án, đường S tính theo giá trị BOQ thay vì thời lượng. Server đổi `v` thành tỷ trọng với `member`/`xem`; không đặt file có `v` vào `public/` | Kế hoạch |
