@@ -1,0 +1,137 @@
+{
+ "id": "daily-30d-2026-12-26-ret",
+ "projectName": [
+  "Retail Outlet"
+ ],
+ "note": "daily labour+weather 2026-12-01..2026-12-24 (24 days)",
+ "ops": [
+  {
+   "op": "merge",
+   "path": [
+    "daily"
+   ],
+   "value": {
+    "20788": {
+     "w": 41,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20789": {
+     "w": 39,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20790": {
+     "w": 25,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20791": {
+     "w": 34,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20792": {
+     "w": 38,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20793": {
+     "w": 36,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20794": {
+     "w": 23,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20795": {
+     "w": 31,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20796": {
+     "w": 27,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20797": {
+     "w": 35,
+     "wx": 1,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20798": {
+     "w": 46,
+     "wx": 1,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20799": {
+     "w": 25,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20800": {
+     "w": 37,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20801": {
+     "w": 46,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20802": {
+     "w": 47,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20803": {
+     "w": 52,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20804": {
+     "w": 40,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20805": {
+     "w": 40,
+     "wx": 1,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20806": {
+     "w": 40,
+     "wx": 1,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20807": {
+     "w": 51,
+     "wx": 1,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20808": {
+     "w": 50,
+     "wx": 1,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20809": {
+     "w": 42,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20810": {
+     "w": 37,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    },
+    "20811": {
+     "w": 31,
+     "wx": 0,
+     "n": "NHAN LUC VSIP - 5 DU AN.xlsm (thời tiết theo Bonita 3)"
+    }
+   }
+  }
+ ]
+}
