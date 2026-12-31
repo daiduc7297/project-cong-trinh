@@ -25,6 +25,21 @@ export type UpdateOp =
   | { op: "push"; path: string[]; value: unknown }
   // high-rise plan: merge fields into cells of hr.floors[id == floor] by cell code c (e.g. new outline p, area a)
   | { op: "hrCells"; floor: string; alt?: string[]; cells: Record<string, Json> }
+  // plan layout: replace every cell of one floor. from[newIndex] = old index of the same cell (null = new cell); ticks (done, dd, hp)
+  // follow the old index. groups = {activity code: new cell indexes} for the tasks on this floor. Throws (nothing saved) unless the
+  // floor still has `expect` cells; does nothing if the floor already holds the new cells.
+  | { op: "hrFloor"; floor: string; cells: Json[]; from: (number | null)[]; expect: number; groups: Record<string, number[]> }
+  // plan layout: add floors / activities that do not exist yet (by id / code)
+  | { op: "hrAddFloors"; floors: Json[] }
+  | { op: "hrActs"; add: { k: string; n: string }[] }
+  // merge fields into hr.floors by floor id
+  | { op: "hrFloorSet"; floors: Record<string, Json> }
+  // like "tasks", but only where the task's English name is still names[id]; notStarted = skip tasks with progress or an existing plan link
+  | { op: "tasksIf"; set: Record<string, Json>; names: Record<string, string>; notStarted?: boolean }
+  // planned total of one pile group (pl[].t); the driven count is not touched
+  | { op: "plTotal"; lot: string; t: number }
+  // replace text inside task names
+  | { op: "renameTasks"; ids: number[]; replace: [string, string][] }
   // replace holiday ranges overlapping [a,b] by the given ranges (keeps hols[] and hol[] in step)
   | { op: "holidays"; remove: [number, number]; add: { a: number; b: number; n: string }[] }
   // move the per-lot pile rows (link ["L", [lot]], no work item) into one group right after the project row, with one
@@ -62,6 +77,8 @@ export type ProjectUpdate = {
   expectRev?: number;
   /** add a new project; an existing project (same id or same name) is never touched */
   create?: { id: string; name: string; json: Json };
+  /** on a Vercel Preview: do not write; show the result as an in-memory overlay so it can be reviewed first (see previewOverlay) */
+  previewOverlay?: boolean;
   ops: UpdateOp[];
 };
 
@@ -91,7 +108,7 @@ async function run(db: Db) {
       .map((d) => d._id),
   );
   for (const u of UPDATES) {
-    if (done.has(u.id)) continue;
+    if (done.has(u.id) || (u.previewOverlay && isPreview())) continue;
     try {
       const res = await applyOne(db, u);
       await log.updateOne({ _id: u.id }, { $set: { ...res, at: Date.now(), note: u.note || "" } }, { upsert: true });
@@ -102,6 +119,37 @@ async function run(db: Db) {
         { upsert: true },
       );
     }
+  }
+}
+
+const isPreview = () => process.env.VERCEL_ENV === "preview";
+
+/** Update waiting for review that touches this project, on a Vercel Preview only (Preview and Production share the database). */
+export async function pendingOverlay(db: Db, doc: ProjectDoc): Promise<ProjectUpdate | null> {
+  if (!isPreview()) return null;
+  const name = `${doc.name || ""} | ${String((((doc.json || {}) as Json).info as Json)?.name || "")}`.toLowerCase();
+  const alt = (((doc.json || {}) as Json).info as Json)?.alt === true;
+  const u = UPDATES.find(
+    (x) =>
+      x.previewOverlay &&
+      (x.projectId ? x.projectId === String(doc._id) : !alt && [x.projectName || []].flat().some((n) => name.includes(n.toLowerCase()))),
+  );
+  if (!u) return null;
+  const ran = await db.collection<{ _id: string } & Json>("updates").findOne({ _id: u.id }, { projection: { status: 1 } });
+  return ran?.status === "applied" ? null : u;
+}
+
+/** The project as it will look after the update; the stored document is never changed. */
+export async function previewOverlay(db: Db, doc: ProjectDoc): Promise<ProjectDoc> {
+  const u = await pendingOverlay(db, doc);
+  if (!u) return doc;
+  try {
+    const json = structuredClone((doc.json || {}) as Json);
+    u.ops.forEach((op) => applyOp(json, op));
+    return { ...doc, json } as ProjectDoc;
+  } catch (e) {
+    console.error("[updates] overlay", u.id, e);
+    return doc;
   }
 }
 
@@ -398,6 +446,38 @@ function holidays(json: Json, op: Extract<UpdateOp, { op: "holidays" }>): string
   return `holidays: ${hols.length - kept.length} removed, ${op.add.length} added`;
 }
 
+const floorsOf = (json: Json) => (Array.isArray((json.hr as Json)?.floors) ? (json.hr as Json).floors : []) as Json[];
+
+function hrFloor(json: Json, op: Extract<UpdateOp, { op: "hrFloor" }>): string {
+  const f = floorsOf(json).find((x) => x.id === op.floor);
+  if (!f) throw new Error(`hrFloor ${op.floor}: floor not found`);
+  const old = (Array.isArray(f.c) ? f.c : []) as Json[];
+  const same = (a: Json[], b: Json[]) => a.length === b.length && a.every((c, i) => c.n === b[i].n);
+  if (same(old, op.cells)) return `hrFloor ${op.floor}: already up to date`;
+  if (old.length !== op.expect) throw new Error(`hrFloor ${op.floor}: ${old.length} cells, expected ${op.expect}`);
+  const to = new Map<string, string>();
+  op.from.forEach((o, i) => o != null && to.set(String(o), String(i)));
+  let lost = 0;
+  for (const r of ((json.R as Json[]) || []).filter((x) => x.hf === op.floor && x.hm)) {
+    const g = op.groups[String(r.hk)];
+    if (!g) throw new Error(`hrFloor ${op.floor}: no cells given for activity ${r.hk}`);
+    r.hm = g;
+    const k = `t${r.id}`;
+    const d = (json.done as Record<string, string[]>)?.[k];
+    if (Array.isArray(d)) {
+      const n = d.map((i) => to.get(String(i))).filter((i): i is string => i != null);
+      lost += d.length - n.length;
+      (json.done as Record<string, string[]>)[k] = n;
+    }
+    for (const key of ["dd", "hp"]) {
+      const m = (json[key] as Record<string, Json>)?.[k];
+      if (m) (json[key] as Record<string, Json>)[k] = Object.fromEntries(Object.entries(m).flatMap(([i, v]) => (to.has(i) ? [[to.get(i), v]] : [])));
+    }
+  }
+  f.c = op.cells;
+  return `hrFloor ${op.floor}: ${old.length} -> ${op.cells.length} cells, ${lost} ticks without a cell`;
+}
+
 export function applyOp(json: Json, op: UpdateOp): string {
   switch (op.op) {
     case "merge": {
@@ -468,6 +548,58 @@ export function applyOp(json: Json, op: UpdateOp): string {
         }
       }
       return `hrCells ${op.floor}: ${n}/${Object.keys(op.cells).length}`;
+    }
+    case "hrFloor":
+      return hrFloor(json, op);
+    case "hrAddFloors": {
+      const fl = floorsOf(json);
+      const add = op.floors.filter((x) => !fl.some((f) => f.id === x.id));
+      fl.push(...add);
+      return `hrAddFloors: ${add.length}/${op.floors.length}`;
+    }
+    case "hrActs": {
+      const a = ((json.hr as Json)?.acts || []) as Json[];
+      const add = op.add.filter((x) => !a.some((y) => y.k === x.k));
+      a.push(...add);
+      return `hrActs: ${add.length}/${op.add.length}`;
+    }
+    case "hrFloorSet": {
+      let n = 0;
+      for (const f of floorsOf(json)) {
+        const s = op.floors[String(f.id)];
+        if (s) {
+          Object.assign(f, s);
+          n++;
+        }
+      }
+      return `hrFloorSet: ${n}/${Object.keys(op.floors).length}`;
+    }
+    case "tasksIf": {
+      const skip: string[] = [];
+      const by = new Map(((json.R as Json[]) || []).map((r) => [String(r.id), r]));
+      for (const [id, f] of Object.entries(op.set)) {
+        const r = by.get(id);
+        if (!r || normW(r.name) !== normW(op.names[id]) || (op.notStarted && ((+(r.pct as number) || 0) > 0 || r.hf || r.as))) skip.push(id);
+        else Object.assign(r, f);
+      }
+      return `tasksIf: ${Object.keys(op.set).length - skip.length}/${Object.keys(op.set).length}${skip.length ? `, skipped ${skip.join(",")}` : ""}`;
+    }
+    case "plTotal": {
+      const p = ((json.pl as Json[]) || []).find((x) => x.n === op.lot);
+      if (!p) return `plTotal ${op.lot}: not found`;
+      const was = p.t;
+      p.t = op.t;
+      return `plTotal ${op.lot}: ${was} -> ${op.t}, driven ${p.d}`;
+    }
+    case "renameTasks": {
+      let n = 0;
+      for (const r of (json.R as Json[]) || [])
+        if (op.ids.includes(+(r.id as number))) {
+          const s = op.replace.reduce((t, [a, b]) => t.replace(a, b), String(r.name || ""));
+          if (s !== r.name) n++;
+          r.name = s;
+        }
+      return `renameTasks: ${n}`;
     }
     case "holidays":
       return holidays(json, op);

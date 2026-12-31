@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongo";
-import { applyPendingUpdates } from "@/lib/updates";
+import { applyPendingUpdates, pendingOverlay, previewOverlay } from "@/lib/updates";
 import { requireUser } from "@/lib/session";
 import { backupBefore, stampPid, wrongProject } from "@/lib/backup";
 import {
@@ -24,7 +24,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   if (!role) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const doc = await db.collection<ProjectDoc>("projects").findOne({ _id: id });
   if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json(publicProject(doc, role));
+  return NextResponse.json(publicProject(await previewOverlay(db, doc), role));
 }
 
 export async function PUT(req: Request, ctx: Ctx) {
@@ -43,6 +43,10 @@ export async function PUT(req: Request, ctx: Ctx) {
   const col = db.collection<ProjectDoc>("projects");
   const current = await col.findOne({ _id: id });
   if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // Preview shows a layout that is not in the database yet: saving here would write it to the live project
+  if (await pendingOverlay(db, current)) {
+    return NextResponse.json({ error: "Preview of a new layout: saving is off for this project here. Use the live site." }, { status: 403 });
+  }
   const rev = Number(body.rev);
   const name = body.name != null ? String(body.name) : undefined;
   const now = Date.now();

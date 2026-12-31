@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongo";
-import { applyPendingUpdates } from "@/lib/updates";
+import { applyPendingUpdates, previewOverlay } from "@/lib/updates";
 import { requireUser } from "@/lib/session";
 import { stampPid } from "@/lib/backup";
 import {
@@ -48,8 +48,9 @@ export async function GET(req: Request) {
   const docs = ids
     ? await col.find({ _id: { $in: ids } }, opts).toArray()
     : await col.find({}, opts).toArray();
+  const shown = meta ? docs : await Promise.all(docs.map((d) => previewOverlay(db, d)));
   return NextResponse.json({
-    projects: docs.map((doc) =>
+    projects: shown.map((doc) =>
       out(doc, r.user.isAdmin ? "admin" : roleBy[String(doc._id)] || "xem"),
     ),
   });
