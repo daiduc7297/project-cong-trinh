@@ -157,6 +157,12 @@ import dDaily30d20261230est from "./daily-30d-2026-12-30-est.json";
 import dDaily30d20261230gmd from "./daily-30d-2026-12-30-gmd.json";
 import dDaily30d20261230cf3 from "./daily-30d-2026-12-30-cf3.json";
 import dDaily30d20261230ret from "./daily-30d-2026-12-30-ret.json";
+import dDaily30d20261231b3 from "./daily-30d-2026-12-31-b3.json";
+import dDaily30d20261231b4 from "./daily-30d-2026-12-31-b4.json";
+import dDaily30d20261231est from "./daily-30d-2026-12-31-est.json";
+import dDaily30d20261231gmd from "./daily-30d-2026-12-31-gmd.json";
+import dDaily30d20261231cf3 from "./daily-30d-2026-12-31-cf3.json";
+import dDaily30d20261231ret from "./daily-30d-2026-12-31-ret.json";
 import dDaily30d20261224gmd from "./daily-30d-2026-12-24-gmd.json";
 import uB4SiteProject from "./2026-12-22-b4-site-project.json";
 export const UPDATES: ProjectUpdate[] = [
@@ -313,6 +319,12 @@ export const UPDATES: ProjectUpdate[] = [
   dDaily30d20261230gmd as ProjectUpdate,
   dDaily30d20261230cf3 as ProjectUpdate,
   dDaily30d20261230ret as ProjectUpdate,
+  dDaily30d20261231b3 as ProjectUpdate,
+  dDaily30d20261231b4 as ProjectUpdate,
+  dDaily30d20261231est as ProjectUpdate,
+  dDaily30d20261231gmd as ProjectUpdate,
+  dDaily30d20261231cf3 as ProjectUpdate,
+  dDaily30d20261231ret as ProjectUpdate,
   uB4SiteProject as unknown as ProjectUpdate,
   uCt2Cycle as unknown as ProjectUpdate,
 ];
